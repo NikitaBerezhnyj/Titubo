@@ -86,7 +86,8 @@ impl Tracks {
     }
 
     fn keys(&mut self, ui: &mut Ui) {
-        if ui.ctx().egui_wants_keyboard_input() {
+        // A drag in progress points at a piece by its index.
+        if ui.ctx().egui_wants_keyboard_input() || ui.input(|i| i.pointer.any_down()) {
             return;
         }
         let (delete, undo) = ui.input_mut(|i| {
@@ -137,10 +138,10 @@ impl Tracks {
                 ));
             }
             Some(id) => {
+                let label = ui.label("Name");
                 ui.horizontal(|ui| {
-                    let label = ui.label("Name");
                     let name = egui::TextEdit::singleline(&mut self.draft.name)
-                        .desired_width(ui.available_width() - 100.0);
+                        .desired_width(ui.available_width() - 90.0);
                     let field = ui.add(name).labelled_by(label.id);
                     if field.lost_focus() && self.draft.name.trim().is_empty() {
                         self.draft.name = self.stored.name.clone();

@@ -133,7 +133,6 @@ impl Stage {
     pub fn insert(&mut self, track: &mut Track, at: usize, piece: Piece) {
         track.pieces.insert(at, piece);
         self.selected = Some(at);
-        self.fit();
     }
 
     pub fn ui(&mut self, ui: &mut Ui, track: &mut Track) {
@@ -223,25 +222,27 @@ impl Stage {
         self.drag_on(ui, track, view);
 
         // The gap a dragged or offered piece would go into.
-        let over = pointer.filter(|&at| area.contains(at));
-        let gap = over.map(|at| {
+        let gap_at = |at: Pos2, track: &Track| {
             let x = along(at);
             edges(track)
                 .windows(2)
                 .filter(|span| (span[0] + span[1]) / 2.0 < x)
                 .count()
-        });
+        };
         let mut line = None;
         if let Some((kind, released)) = self.incoming.take()
-            && let Some(gap) = gap
+            && let Some(at) = pointer.filter(|&at| area.contains(at))
         {
+            let gap = gap_at(at, track);
             if released {
                 self.insert(track, gap, new_piece(kind));
             } else {
                 line = Some(gap);
             }
         } else if let Some(Drag::Move(from)) = self.drag {
-            line = gap.filter(|&gap| gap != from && gap != from + 1);
+            line = pointer
+                .map(|at| gap_at(at, track))
+                .filter(|&gap| gap != from && gap != from + 1);
             if ui.input(|i| i.pointer.any_released()) {
                 if let Some(gap) = line.take() {
                     let to = if gap > from { gap - 1 } else { gap };
@@ -297,8 +298,9 @@ impl Stage {
         if background.drag_started() {
             self.drag = Some(Drag::Pan(current));
         }
-        if background.hovered()
-            && let Some(pointer) = background.hover_pos()
+        // The blocks and handles on top of the background zoom too.
+        if ui.rect_contains_pointer(area)
+            && let Some(pointer) = ui.input(|i| i.pointer.hover_pos())
         {
             let factor = ui.input(|i| (i.smooth_scroll_delta().y * 0.004).exp() * i.zoom_delta());
             if factor != 1.0 {
