@@ -4,6 +4,7 @@ mod creatures;
 mod drawing;
 mod racing;
 mod theme;
+mod track_stage;
 mod tracks;
 mod training;
 mod view;

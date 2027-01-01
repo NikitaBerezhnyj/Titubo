@@ -41,10 +41,6 @@ impl Camera {
         }
     }
 
-    pub fn look_at(&mut self, x: f32, ground_height: f32) {
-        self.center = pos2(x, ground_height + EYE_HEIGHT);
-    }
-
     /// Glides toward the leader unless the view was panned away.
     fn chase(&mut self, ui: &egui::Ui, ground: &Ground, leader: &Simulation, hurry: f32) {
         if !self.follow {
@@ -81,12 +77,7 @@ impl Camera {
         }
     }
 
-    /// Pixels per meter.
-    pub fn zoom(&self) -> f32 {
-        self.zoom
-    }
-
-    pub fn screen(&self, area: Rect) -> impl Fn([f32; 2]) -> Pos2 + use<> {
+    fn screen(&self, area: Rect) -> impl Fn([f32; 2]) -> Pos2 + use<> {
         let Camera { zoom, center, .. } = *self;
         move |[x, y]| area.center() + vec2(x - center.x, center.y - y) * zoom
     }
@@ -120,13 +111,8 @@ pub fn portrait(painter: &egui::Painter, area: Rect, drawn: &Creature) {
     head(painter, screen(Pos2::ZERO), theme::INK, zoom);
 }
 
-/// Draws a track on its own, with the stretch between `marked` pointed out.
-pub fn preview(
-    ui: &mut egui::Ui,
-    ground: &Ground,
-    marked: Option<[f32; 2]>,
-    camera: &mut Camera,
-) -> egui::Response {
+/// Draws a track on its own.
+pub fn preview(ui: &mut egui::Ui, ground: &Ground, camera: &mut Camera) {
     let area = ui.available_rect_before_wrap();
     let response = ui.allocate_rect(area, egui::Sense::click_and_drag());
     camera.steer(ui, &response, area);
@@ -135,16 +121,6 @@ pub fn preview(
     let painter = ui.painter_at(area);
     painter.rect_filled(area, 0.0, theme::SKY);
     draw_ground(&painter, area, ground, camera.zoom, &screen);
-    if let Some([start, end]) = marked {
-        let stretch = ground
-            .points()
-            .iter()
-            .filter(|[x, _]| (start - 1e-3..=end + 1e-3).contains(x))
-            .map(|&point| screen(point))
-            .collect();
-        painter.add(Shape::line(stretch, Stroke::new(4.0, theme::SELECTED)));
-    }
-    response
 }
 
 /// Draws the track with the running generation, the leader solid and the rest as ghosts.
@@ -225,6 +201,45 @@ fn draw_ground(
     zoom: f32,
     screen: &impl Fn([f32; 2]) -> Pos2,
 ) {
+    draw_surface(painter, area, ground, screen);
+
+    // Distance marks show movement while the camera follows over flat ground.
+    let spacing = mark_spacing(zoom);
+    let left = screen([0.0, 0.0]).x;
+    let first = ((area.left() - left) / (spacing * zoom)).floor().max(0.0) as usize;
+    let last = ((area.right() - left) / (spacing * zoom)).ceil().max(0.0) as usize;
+    for mark in first..=last {
+        let x = mark as f32 * spacing;
+        let top = screen([x, ground.height_at(x)]);
+        painter.line_segment(
+            [top, top + vec2(0.0, 10.0)],
+            Stroke::new(2.0, theme::GROUND_EDGE),
+        );
+        painter.text(
+            top + vec2(0.0, 14.0),
+            egui::Align2::CENTER_TOP,
+            format!("{x} m"),
+            egui::FontId::proportional(15.0),
+            theme::INK,
+        );
+    }
+}
+
+/// Meters between distance marks at this many pixels per meter.
+pub fn mark_spacing(zoom: f32) -> f32 {
+    [1.0, 2.0, 5.0, 10.0, 20.0]
+        .into_iter()
+        .find(|meters| meters * zoom >= 70.0)
+        .unwrap_or(50.0)
+}
+
+/// The filled ground and its outline, without distance marks.
+pub fn draw_surface(
+    painter: &egui::Painter,
+    area: Rect,
+    ground: &Ground,
+    screen: &impl Fn([f32; 2]) -> Pos2,
+) {
     let mut points = ground.points().to_vec();
     points[0][0] -= BEYOND;
     points.last_mut().expect("ground has points")[0] += BEYOND;
@@ -251,30 +266,6 @@ fn draw_ground(
     }
     painter.add(mesh);
     painter.add(Shape::line(outline, Stroke::new(2.0, theme::GROUND_EDGE)));
-
-    // Distance marks show movement while the camera follows over flat ground.
-    let spacing = [1.0, 2.0, 5.0, 10.0, 20.0]
-        .into_iter()
-        .find(|meters| meters * zoom >= 70.0)
-        .unwrap_or(50.0);
-    let left = screen([0.0, 0.0]).x;
-    let first = ((area.left() - left) / (spacing * zoom)).floor().max(0.0) as usize;
-    let last = ((area.right() - left) / (spacing * zoom)).ceil().max(0.0) as usize;
-    for mark in first..=last {
-        let x = mark as f32 * spacing;
-        let top = screen([x, ground.height_at(x)]);
-        painter.line_segment(
-            [top, top + vec2(0.0, 10.0)],
-            Stroke::new(2.0, theme::GROUND_EDGE),
-        );
-        painter.text(
-            top + vec2(0.0, 14.0),
-            egui::Align2::CENTER_TOP,
-            format!("{x} m"),
-            egui::FontId::proportional(15.0),
-            theme::INK,
-        );
-    }
 }
 
 fn creature(

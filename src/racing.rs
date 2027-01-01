@@ -106,7 +106,7 @@ impl Racing {
             .show(ui, |ui| match &self.race {
                 Some(race) => view::race(ui, race, &mut self.camera),
                 None => {
-                    view::preview(ui, &self.track.ground(), None, &mut self.camera);
+                    view::preview(ui, &self.track.ground(), &mut self.camera);
                 }
             });
     }
