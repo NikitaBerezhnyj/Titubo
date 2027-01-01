@@ -11,3 +11,4 @@ Facts for later sessions that the code does not show.
 - Lowering `MUSCLE_SPEED` to 4.5 fails `muscles_respect_joint_limits_and_speed`, whose bound scales with it.
 - To check the window without touching the mouse: temporarily implement `App::raw_input_hook` to inject events read from a file, and save `Context::request_screenshot` images. Repaint only while events are queued, or the driver hides missing repaints.
 - Training screen, dog at 100× on 16 threads: worst frame about 22 ms, generation changes included. The 10 ms simulation budget caps the real speed below 100×.
+- In that window check, screenshots show the state a frame or two later: put a few idle frames around each one.

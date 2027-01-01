@@ -36,7 +36,7 @@
 
 ## feat: creature editor
 
-- [ ] feat: draw creatures from bones
+- [x] feat: draw creatures from bones
   - Do: the Build screen as in docs/SPEC.md, with limits enforced and the reason shown; bones are rendered from their strokes everywhere. Editing logic lives in the library, tested in `tests/editor.rs`.
   - Done when: a drawn creature can be sent to training.
   - Check: `cargo test --test editor`
