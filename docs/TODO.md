@@ -40,7 +40,7 @@
   - Do: the Build screen as in docs/SPEC.md, with limits enforced and the reason shown; bones are rendered from their strokes everywhere. Editing logic lives in the library, tested in `tests/editor.rs`.
   - Done when: a drawn creature can be sent to training.
   - Check: `cargo test --test editor`
-- [ ] feat: save and load creatures
+- [x] feat: save and load creatures
   - Do: saved creature files, autosave after each generation, resume on launch, list with load, rename and delete (confirmed). Tests in `tests/saving.rs`.
   - Done when: a trained creature survives a restart and walks as far as before.
   - Check: `cargo test --test saving`
