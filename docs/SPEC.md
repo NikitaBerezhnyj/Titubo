@@ -19,12 +19,17 @@ A toy for watching evolution work: draw a creature, watch a hundred copies flail
 - An attempt ends when the head touches the ground, when time runs out, or when the creature has stopped making progress.
 - Score is the distance covered along the track, minus a small cost for muscle effort, so that vibrating does not pay.
 
+### Creatures screen
+- The app opens here. Saved creatures and the presets are cards with a portrait; each can be sent to training, saved ones renamed or deleted.
+- Drawing a new creature opens from here.
+
 ### Training screen
+- Shows the training creature and nothing else; it trains only while this screen is open.
 - The whole population is drawn as faint ghosts and the leader solid; the camera follows the leader, with pan and zoom.
 - Speed slider, pause, restart training (with confirmation).
 - A simple chart of the best distance per generation.
 
-### Build screen
+### Drawing
 - Start from the head; drag from the head or a joint to add a bone. The stroke as drawn is kept and used to draw the bone, while physics uses the straight segment between its ends.
 - Delete a bone (with everything hanging from it), undo, clear.
 - An invalid creature cannot be saved or trained, and the screen says why.
@@ -49,7 +54,7 @@ A toy for watching evolution work: draw a creature, watch a hundred copies flail
 - Web build, Android, sound.
 - Closed loops in skeletons, user-placed muscles, joint types.
 - Free-hand drawing of the ground.
-- A designed look: version 1.0 uses a plain, clean style. The author restyles it later.
+- A dark theme.
 
 ## Technical decisions
 - Rust, `eframe`/`egui`, `egui_plot`, `rapier2d`, `serde`/`serde_json`, `fastrand`.

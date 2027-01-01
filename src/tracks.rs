@@ -56,8 +56,9 @@ impl Tracks {
     /// Returns the track to train on when the user picks one.
     pub fn ui(&mut self, ui: &mut Ui, training: &Track) -> Option<Track> {
         let picked = egui::Panel::right("tracks")
-            .exact_size(320.0)
+            .exact_size(360.0)
             .resizable(false)
+            .frame(theme::panel())
             .show(ui, |ui| {
                 egui::ScrollArea::vertical()
                     .auto_shrink(false)
@@ -66,8 +67,9 @@ impl Tracks {
             })
             .inner;
         egui::Panel::bottom("pieces")
-            .exact_size(320.0)
+            .exact_size((ui.available_height() * 0.5).max(320.0))
             .resizable(false)
+            .frame(theme::panel())
             .show(ui, |ui| self.pieces(ui));
         egui::CentralPanel::default()
             .frame(egui::Frame::new())
@@ -81,7 +83,7 @@ impl Tracks {
 
     fn controls(&mut self, ui: &mut Ui, training: &Track) -> Option<Track> {
         let dirty = self.stored.as_ref() != Some(&self.draft);
-        ui.heading("Tracks");
+        ui.label(theme::title("Tracks"));
         let mut open = None;
         ui.add_enabled_ui(!dirty, |ui| {
             let presets = [("Flat", Track::flat()), ("Mixed", Track::mixed())];
@@ -132,8 +134,7 @@ impl Tracks {
         let dirty = self.stored.as_ref() != Some(&self.draft);
         let mut picked = None;
         ui.horizontal_wrapped(|ui| {
-            let save = egui::Button::new("Save");
-            if ui.add_enabled(dirty && refusal.is_none(), save).clicked() {
+            if theme::primary(ui, dirty && refusal.is_none(), "Save").clicked() {
                 self.save();
             }
             if ui
@@ -152,9 +153,7 @@ impl Tracks {
             }
         });
         let trained = self.draft.track == *training;
-        let train = egui::Button::new("Train on this track");
-        if ui
-            .add_enabled(!trained && refusal.is_none(), train)
+        if theme::primary(ui, !trained && refusal.is_none(), "Train on this track")
             .on_hover_text("Keeps what the creature learned and starts a new chart")
             .clicked()
             && (!dirty || self.save())
@@ -192,11 +191,14 @@ impl Tracks {
             .show(ui, |ui| {
                 for (index, piece) in self.draft.track.pieces.iter_mut().enumerate() {
                     ui.push_id(index, |ui| {
+                        let wide = ui.available_width() > 900.0;
+                        let name = format!("{}. {}", index + 1, kind_name(piece.kind));
+                        let marked = self.marked == Some(index);
+                        let mut resized = false;
                         ui.horizontal(|ui| {
-                            let name = format!("{}. {}", index + 1, kind_name(piece.kind));
-                            let marked = self.marked == Some(index);
+                            ui.spacing_mut().slider_width = 110.0;
                             let label = egui::Button::selectable(marked, name);
-                            if ui.add_sized([120.0, 20.0], label).clicked() {
+                            if ui.add_sized([130.0, 44.0], label).clicked() {
                                 change = Some(Change::Show(index));
                             }
                             let up = egui::Button::new("Up");
@@ -210,10 +212,16 @@ impl Tracks {
                             if ui.button("Remove").clicked() {
                                 change = Some(Change::Remove(index));
                             }
-                            if resize(ui, piece) {
-                                self.marked = Some(index);
+                            if wide {
+                                resized = resize(ui, piece);
                             }
                         });
+                        if !wide {
+                            ui.horizontal(|ui| resized = resize(ui, piece));
+                        }
+                        if resized {
+                            self.marked = Some(index);
+                        }
                     });
                 }
             });

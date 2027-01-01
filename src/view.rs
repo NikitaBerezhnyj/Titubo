@@ -25,7 +25,7 @@ impl Default for Camera {
     fn default() -> Self {
         Self {
             follow: true,
-            zoom: 90.0,
+            zoom: 120.0,
             center: pos2(0.0, EYE_HEIGHT),
         }
     }
@@ -36,7 +36,7 @@ impl Camera {
     pub fn overview() -> Self {
         Self {
             follow: false,
-            zoom: 25.0,
+            zoom: 32.0,
             center: pos2(15.0, EYE_HEIGHT),
         }
     }
@@ -85,6 +85,34 @@ impl Camera {
         let Camera { zoom, center, .. } = *self;
         move |[x, y]| area.center() + vec2(x - center.x, center.y - y) * zoom
     }
+}
+
+/// Draws a creature standing still, as large as fits in `area`.
+pub fn portrait(painter: &egui::Painter, area: Rect, drawn: &Creature) {
+    let strokes: Vec<Vec<Pos2>> = drawn
+        .strokes
+        .iter()
+        .enumerate()
+        .map(|(index, stroke)| {
+            let [x, y] = drawn.skeleton.start(index);
+            stroke.iter().map(|p| pos2(p[0] + x, p[1] + y)).collect()
+        })
+        .collect();
+    let mut bounds = Rect::from_center_size(Pos2::ZERO, egui::Vec2::splat(2.0 * HEAD_RADIUS));
+    for &point in strokes.iter().flatten() {
+        bounds.extend_with(point);
+    }
+    let room = area.size() - egui::Vec2::splat(32.0);
+    let zoom = (room.x / bounds.width()).min(room.y / bounds.height());
+    let screen = |p: Pos2| {
+        let offset = p - bounds.center();
+        area.center() + vec2(offset.x, -offset.y) * zoom
+    };
+    for stroke in strokes {
+        let points = stroke.into_iter().map(screen).collect();
+        bone(painter, points, theme::INK, zoom);
+    }
+    head(painter, screen(Pos2::ZERO), theme::INK, zoom);
 }
 
 /// Draws a track on its own, with the stretch between `marked` pointed out.
@@ -167,7 +195,7 @@ pub fn race(ui: &mut egui::Ui, race: &Race, camera: &mut Camera) {
         top,
         egui::Align2::CENTER_BOTTOM,
         "Finish",
-        egui::FontId::proportional(16.0),
+        egui::FontId::proportional(18.0),
         theme::INK,
     );
 
@@ -232,7 +260,7 @@ fn draw_ground(
             top + vec2(0.0, 14.0),
             egui::Align2::CENTER_TOP,
             format!("{x} m"),
-            egui::FontId::proportional(13.0),
+            egui::FontId::proportional(15.0),
             theme::INK,
         );
     }

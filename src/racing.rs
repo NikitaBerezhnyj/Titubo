@@ -82,9 +82,15 @@ impl Racing {
             ui.ctx().request_repaint();
         }
         egui::Panel::right("race")
-            .exact_size(320.0)
+            .exact_size(360.0)
             .resizable(false)
+            .frame(theme::panel())
             .show(ui, |ui| {
+                if self.race.is_none() {
+                    egui::Panel::bottom("start")
+                        .frame(egui::Frame::new())
+                        .show(ui, |ui| self.start_button(ui));
+                }
                 egui::ScrollArea::vertical()
                     .auto_shrink(false)
                     .show(ui, |ui| {
@@ -104,7 +110,7 @@ impl Racing {
     }
 
     fn entry(&mut self, ui: &mut Ui) {
-        ui.heading("Creatures");
+        ui.label(theme::title("Race"));
         ui.label(format!(
             "Pick {} to {} saved creatures.",
             RACERS.start(),
@@ -123,8 +129,7 @@ impl Racing {
                 format!("{} (not trained yet)", saved.name)
             };
             let enabled = trained && (entered || !full);
-            let entry = egui::Checkbox::new(&mut entered, label);
-            if ui.add_enabled(enabled, entry).changed() {
+            if theme::checkbox(ui, enabled, &mut entered, &label).changed() {
                 if entered {
                     self.picked.push(*id);
                 } else {
@@ -141,15 +146,15 @@ impl Racing {
                 self.camera = view::Camera::overview();
             }
         }
+    }
 
-        ui.separator();
+    fn start_button(&mut self, ui: &mut Ui) {
         let enough = RACERS.contains(&self.picked.len());
-        let start = egui::Button::new("Start race");
-        if ui.add_enabled(enough, start).clicked() {
+        if theme::primary(ui, enough, "Start race").clicked() {
             self.start();
         }
         if !enough {
-            ui.weak("Pick at least two creatures.");
+            ui.label(theme::muted("Pick at least two creatures."));
         }
         for problem in &self.problems {
             ui.colored_label(theme::REFUSED, problem);
@@ -194,7 +199,7 @@ impl Racing {
         ui.separator();
         ui.toggle_value(&mut self.camera.follow, "Follow the leader")
             .on_hover_text("Scroll to zoom, drag to pan");
-        if ui.button("New race").clicked() {
+        if theme::primary(ui, true, "New race").clicked() {
             self.race = None;
             self.camera = view::Camera::overview();
             self.refresh();

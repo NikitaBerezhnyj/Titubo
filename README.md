@@ -30,7 +30,7 @@ An attempt ends when the head touches the ground, after 20 seconds, or when the 
 - `rapier2d` for physics
 - `serde` and `serde_json` for saves, `fastrand` for randomness
 - No ML libraries: the network and the evolution are written by hand
-- [Rubik](https://github.com/googlefonts/rubik) typeface, SIL Open Font License ([license](assets/Rubik.LICENSE.txt))
+- [Inter](https://github.com/rsms/inter) typeface, SIL Open Font License ([license](assets/Inter.LICENSE.txt))
 
 ## Getting Started
 
@@ -53,14 +53,14 @@ An attempt ends when the head touches the ground, after 20 seconds, or when the 
 
 Where to look in `src/`:
 
-| Files | What is in them |
-|---|---|
-| `creature.rs`, `physics.rs`, `track.rs` | skeletons and presets, the physics world, track pieces and ground |
-| `brain.rs`, `walker.rs`, `attempt.rs`, `trainer.rs` | the network, driving a body with it, scoring, evolution |
-| `editor.rs`, `race.rs` | drawing a creature bone by bone, race rules |
-| `saving.rs`, `storage.rs` | saved creatures and tracks, reading and writing JSON |
-| `main.rs`, `training.rs`, `drawing.rs`, `tracks.rs`, `racing.rs` | app state and the four screens |
-| `view.rs`, `theme.rs` | the track view, colors and fonts |
+| Files                                                            | What is in them                                                   |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `creature.rs`, `physics.rs`, `track.rs`                          | skeletons and presets, the physics world, track pieces and ground |
+| `brain.rs`, `walker.rs`, `attempt.rs`, `trainer.rs`              | the network, driving a body with it, scoring, evolution           |
+| `editor.rs`, `race.rs`                                           | drawing a creature bone by bone, race rules                       |
+| `saving.rs`, `storage.rs`                                        | saved creatures and tracks, reading and writing JSON              |
+| `main.rs`, `training.rs`, `drawing.rs`, `tracks.rs`, `racing.rs` | app state and the four screens                                    |
+| `view.rs`, `theme.rs`                                            | the track view, colors and fonts                                  |
 
 `lib.rs` declares the library, which has no UI code; the tests in `tests/` run it headlessly. The product is described in [docs/SPEC.md](docs/SPEC.md), the terms in [docs/GLOSSARY.md](docs/GLOSSARY.md), and decisions in [docs/adr](docs/adr).
 
