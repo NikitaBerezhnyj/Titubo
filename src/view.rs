@@ -81,7 +81,12 @@ impl Camera {
         }
     }
 
-    fn screen(&self, area: Rect) -> impl Fn([f32; 2]) -> Pos2 + use<> {
+    /// Pixels per meter.
+    pub fn zoom(&self) -> f32 {
+        self.zoom
+    }
+
+    pub fn screen(&self, area: Rect) -> impl Fn([f32; 2]) -> Pos2 + use<> {
         let Camera { zoom, center, .. } = *self;
         move |[x, y]| area.center() + vec2(x - center.x, center.y - y) * zoom
     }
@@ -116,7 +121,12 @@ pub fn portrait(painter: &egui::Painter, area: Rect, drawn: &Creature) {
 }
 
 /// Draws a track on its own, with the stretch between `marked` pointed out.
-pub fn preview(ui: &mut egui::Ui, ground: &Ground, marked: Option<[f32; 2]>, camera: &mut Camera) {
+pub fn preview(
+    ui: &mut egui::Ui,
+    ground: &Ground,
+    marked: Option<[f32; 2]>,
+    camera: &mut Camera,
+) -> egui::Response {
     let area = ui.available_rect_before_wrap();
     let response = ui.allocate_rect(area, egui::Sense::click_and_drag());
     camera.steer(ui, &response, area);
@@ -134,6 +144,7 @@ pub fn preview(ui: &mut egui::Ui, ground: &Ground, marked: Option<[f32; 2]>, cam
             .collect();
         painter.add(Shape::line(stretch, Stroke::new(4.0, theme::SELECTED)));
     }
+    response
 }
 
 /// Draws the track with the running generation, the leader solid and the rest as ghosts.
