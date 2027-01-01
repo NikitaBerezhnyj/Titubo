@@ -1,9 +1,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod drawing;
 mod theme;
 mod training;
 mod view;
 
+use drawing::Drawing;
 use eframe::egui;
 use training::Training;
 
@@ -18,6 +20,7 @@ enum Screen {
 struct App {
     screen: Screen,
     training: Training,
+    drawing: Drawing,
 }
 
 impl eframe::App for App {
@@ -36,6 +39,12 @@ impl eframe::App for App {
         });
         match self.screen {
             Screen::Training => self.training.ui(ui),
+            Screen::Build => {
+                if let Some(creature) = self.drawing.ui(ui, &self.training) {
+                    self.training.train(creature);
+                    self.screen = Screen::Training;
+                }
+            }
             _ => {
                 egui::CentralPanel::default().show(ui, |_| {});
             }
@@ -58,6 +67,7 @@ fn main() -> eframe::Result {
             Ok(Box::new(App {
                 screen: Screen::Training,
                 training: Training::new(),
+                drawing: Drawing::default(),
             }))
         }),
     )

@@ -34,6 +34,21 @@ impl Training {
         }
     }
 
+    /// Whether training this creature would discard something learned.
+    pub fn would_forget(&self, creature: &Creature) -> bool {
+        creature.skeleton != self.creature.skeleton && !self.trainer.history().is_empty()
+    }
+
+    /// Takes over a creature, keeping what was learned if only its strokes differ.
+    /// The skeleton must be valid.
+    pub fn train(&mut self, creature: Creature) {
+        if creature.skeleton == self.creature.skeleton {
+            self.creature = creature;
+        } else {
+            self.restart(creature);
+        }
+    }
+
     pub fn ui(&mut self, ui: &mut Ui) {
         let space =
             !ui.ctx().egui_wants_keyboard_input() && ui.input(|i| i.key_pressed(egui::Key::Space));
