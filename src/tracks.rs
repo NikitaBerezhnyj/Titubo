@@ -2,7 +2,7 @@
 
 use crate::training::unused_name;
 use crate::{theme, view};
-use eframe::egui::{self, Ui};
+use eframe::egui::{self, Rect, Sense, Stroke, Ui, Vec2};
 use titubo::saving::{SavedTrack, Store};
 use titubo::track::{Kind, Piece, Track};
 
@@ -21,10 +21,13 @@ pub struct Tracks {
     problems: Vec<String>,
 }
 
+/// How near the pointer must be to a handle, in pixels.
+const HANDLE: f32 = 12.0;
+
 enum Change {
     Show(usize),
-    Earlier(usize),
-    Later(usize),
+    Move(usize, usize),
+    Copy(usize),
     Remove(usize),
 }
 
@@ -67,17 +70,14 @@ impl Tracks {
             })
             .inner;
         egui::Panel::bottom("pieces")
-            .exact_size((ui.available_height() * 0.5).max(320.0))
+            .exact_size(280.0)
             .resizable(false)
             .frame(theme::panel())
             .show(ui, |ui| self.pieces(ui));
         egui::CentralPanel::default()
             .frame(egui::Frame::new())
-            .show(ui, |ui| {
-                let ground = self.draft.track.ground();
-                let marked = self.marked.map(|index| span(&self.draft.track, index));
-                view::preview(ui, &ground, marked, &mut self.camera);
-            });
+            .show(ui, |ui| self.stage(ui));
+        self.fork_preset();
         picked
     }
 
@@ -172,67 +172,130 @@ impl Tracks {
         picked
     }
 
+    /// The track itself: click a piece to select it, drag its handles to reshape it.
+    fn stage(&mut self, ui: &mut Ui) {
+        let ground = self.draft.track.ground();
+        let marked = self.marked.map(|index| span(&self.draft.track, index));
+        let response = view::preview(ui, &ground, marked, &mut self.camera);
+        let area = response.rect;
+        let screen = self.camera.screen(area);
+        let zoom = self.camera.zoom();
+
+        if response.clicked()
+            && let Some(at) = response.interact_pointer_pos()
+        {
+            let origin = screen([0.0, 0.0]).x;
+            let x = (at.x - origin) / zoom;
+            self.marked = (0..self.draft.track.pieces.len()).find(|&index| {
+                let [start, end] = span(&self.draft.track, index);
+                (start..end).contains(&x)
+            });
+        }
+
+        let Some(index) = self.marked else { return };
+        let [start, end] = span(&self.draft.track, index);
+        let piece = &mut self.draft.track.pieces[index];
+        let painter = ui.painter_at(area);
+        let handle = |name: &str, x: f32, cursor: egui::CursorIcon| {
+            let center = screen([x, ground.height_at(x)]);
+            let touch = Rect::from_center_size(center, Vec2::splat(2.0 * HANDLE));
+            let response = ui
+                .interact(touch, ui.scope_id().with(name), Sense::drag())
+                .on_hover_and_drag_cursor(cursor);
+            let radius = if response.hovered() || response.dragged() {
+                HANDLE
+            } else {
+                HANDLE - 3.0
+            };
+            painter.circle(
+                center,
+                radius,
+                theme::SURFACE,
+                Stroke::new(3.0, theme::SELECTED),
+            );
+            response.drag_delta() / zoom
+        };
+        let length = handle("length", end - 0.01, egui::CursorIcon::ResizeHorizontal).x;
+        let mut rise = 0.0;
+        if piece.kind != Kind::Flat {
+            let middle = (start + end) / 2.0;
+            rise = -handle("height", middle, egui::CursorIcon::ResizeVertical).y;
+        }
+        // A flight of steps lifts its middle by one height for every step below it.
+        if matches!(piece.kind, Kind::StepsUp | Kind::StepsDown) {
+            let climbed = ground.height_at((start + end) / 2.0) - ground.height_at(start - 0.01);
+            let steps = (climbed / piece.height).round();
+            rise /= if steps == 0.0 { 1.0 } else { steps };
+        }
+        if length != 0.0 || rise != 0.0 {
+            piece.length += length;
+            piece.height += rise;
+            *piece = piece.clamped();
+        }
+    }
+
     fn pieces(&mut self, ui: &mut Ui) {
         ui.horizontal_wrapped(|ui| {
-            ui.label("Add a piece:");
+            ui.label("Add");
             for kind in Kind::ALL {
                 if ui.button(kind_name(kind)).clicked() {
                     self.add(kind);
                 }
             }
         });
-        ui.weak("Scroll over the preview to zoom, drag to pan. Click a piece to find it.");
-        ui.separator();
+
+        let mut change = None;
+        egui::ScrollArea::horizontal()
+            .auto_shrink([false, true])
+            .show(ui, |ui| {
+                ui.horizontal(|ui| change = self.strip(ui));
+            });
 
         let count = self.draft.track.pieces.len();
-        let mut change = None;
-        egui::ScrollArea::vertical()
-            .auto_shrink(false)
-            .show(ui, |ui| {
-                for (index, piece) in self.draft.track.pieces.iter_mut().enumerate() {
-                    ui.push_id(index, |ui| {
-                        let wide = ui.available_width() > 900.0;
-                        let name = format!("{}. {}", index + 1, kind_name(piece.kind));
-                        let marked = self.marked == Some(index);
-                        let mut resized = false;
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().slider_width = 110.0;
-                            let label = egui::Button::selectable(marked, name);
-                            if ui.add_sized([130.0, 44.0], label).clicked() {
-                                change = Some(Change::Show(index));
-                            }
-                            let up = egui::Button::new("Up");
-                            if ui.add_enabled(index > 0, up).clicked() {
-                                change = Some(Change::Earlier(index));
-                            }
-                            let down = egui::Button::new("Down");
-                            if ui.add_enabled(index + 1 < count, down).clicked() {
-                                change = Some(Change::Later(index));
-                            }
-                            if ui.button("Remove").clicked() {
-                                change = Some(Change::Remove(index));
-                            }
-                            if wide {
-                                resized = resize(ui, piece);
-                            }
-                        });
-                        if !wide {
-                            ui.horizontal(|ui| resized = resize(ui, piece));
-                        }
-                        if resized {
-                            self.marked = Some(index);
-                        }
-                    });
-                }
-            });
+        let selected = self.marked.filter(|&index| index < count);
+        match selected {
+            Some(index) => {
+                ui.horizontal_wrapped(|ui| {
+                    if resize(ui, &mut self.draft.track.pieces[index]) {
+                        self.marked = Some(index);
+                    }
+                });
+                ui.horizontal(|ui| {
+                    let earlier = egui::Button::new("Move left");
+                    if ui.add_enabled(index > 0, earlier).clicked() {
+                        change = Some(Change::Move(index, index - 1));
+                    }
+                    let later = egui::Button::new("Move right");
+                    if ui.add_enabled(index + 1 < count, later).clicked() {
+                        change = Some(Change::Move(index, index + 1));
+                    }
+                    if ui.button("Duplicate").clicked() {
+                        change = Some(Change::Copy(index));
+                    }
+                    let typing = ui.ctx().egui_wants_keyboard_input();
+                    let key = !typing && ui.input(|i| i.key_pressed(egui::Key::Delete));
+                    if ui.button("Remove").clicked() || key {
+                        change = Some(Change::Remove(index));
+                    }
+                });
+            }
+            None => {
+                ui.label(theme::muted(
+                    "Click a piece to change it, here or on the track. Drag pieces to reorder them.",
+                ));
+            }
+        }
+
         match change {
             Some(Change::Show(index)) => self.show(index),
-            Some(Change::Earlier(index)) => {
-                self.draft.track.pieces.swap(index, index - 1);
-                self.show(index - 1);
+            Some(Change::Move(from, to)) => {
+                let piece = self.draft.track.pieces.remove(from);
+                self.draft.track.pieces.insert(to, piece);
+                self.show(to);
             }
-            Some(Change::Later(index)) => {
-                self.draft.track.pieces.swap(index, index + 1);
+            Some(Change::Copy(index)) => {
+                let piece = self.draft.track.pieces[index];
+                self.draft.track.pieces.insert(index + 1, piece);
                 self.show(index + 1);
             }
             Some(Change::Remove(index)) => {
@@ -241,7 +304,49 @@ impl Tracks {
             }
             None => {}
         }
-        self.fork_preset();
+    }
+
+    /// The pieces in order, each a chip that can be picked or dragged elsewhere.
+    fn strip(&self, ui: &mut Ui) -> Option<Change> {
+        let mut change = None;
+        let mut chips = Vec::new();
+        let mut dropped = None;
+        let mut dragging = false;
+        for (index, piece) in self.draft.track.pieces.iter().enumerate() {
+            let text = format!("{}\n{:.1} m", kind_name(piece.kind), piece.length);
+            let chip = egui::Button::selectable(self.marked == Some(index), text)
+                .frame_when_inactive(true)
+                .sense(Sense::click_and_drag())
+                .min_size(egui::vec2(104.0, 58.0));
+            let response = ui.add(chip);
+            if response.clicked() {
+                change = Some(Change::Show(index));
+            }
+            if response.drag_stopped() {
+                dropped = Some(index);
+            }
+            if response.dragged() {
+                dragging = true;
+                ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+            }
+            chips.push(response.rect);
+        }
+        let pointer = ui.input(|i| i.pointer.interact_pos());
+        let over =
+            pointer.and_then(|at| chips.iter().position(|chip| chip.x_range().contains(at.x)));
+        if let (Some(from), Some(to)) = (dropped, over)
+            && from != to
+        {
+            change = Some(Change::Move(from, to));
+        } else if dragging && let Some(to) = over {
+            ui.painter().rect_stroke(
+                chips[to],
+                10,
+                Stroke::new(2.0, theme::ACCENT),
+                egui::StrokeKind::Outside,
+            );
+        }
+        change
     }
 
     fn add(&mut self, kind: Kind) {
@@ -251,11 +356,13 @@ impl Tracks {
             Kind::StepsUp | Kind::StepsDown => (4.0, 0.1),
             Kind::Rubble => (6.0, 0.1),
         };
+        let count = self.draft.track.pieces.len();
+        let at = self.marked.map_or(count, |index| (index + 1).min(count));
         self.draft
             .track
             .pieces
-            .push(Piece::new(kind, length, height));
-        self.show(self.draft.track.pieces.len() - 1);
+            .insert(at, Piece::new(kind, length, height));
+        self.show(at);
     }
 
     fn show(&mut self, index: usize) {

@@ -30,7 +30,7 @@ A toy for watching evolution work: draw a creature, watch a hundred copies flail
 - A simple chart of the best distance per generation.
 
 ### Drawing
-- Start from the head; drag from the head or a joint to add a bone. The stroke as drawn is kept and used to draw the bone, while physics uses the straight segment between its ends.
+- Start from the head; drag from the head or a joint to add a bone, freehand or as a straight line (a toggle, or Shift). The stroke as drawn is kept and used to draw the bone, while physics uses the straight segment between its ends.
 - Delete a bone (with everything hanging from it), undo, clear.
 - An invalid creature cannot be saved or trained, and the screen says why.
 
@@ -41,6 +41,7 @@ A toy for watching evolution work: draw a creature, watch a hundred copies flail
 - Files live in a `save` folder in the directory the app is started from. An unreadable file is moved aside, not overwritten.
 
 ### Tracks
+- Pieces are picked and reshaped on the track itself, and reordered in a strip under it.
 - A track is a sequence of pieces: flat, hill, steps up, steps down, rubble. Each has an adjustable length and height within limits that keep it passable.
 - Two presets: Flat, and Mixed (the default: flat first, then hills, then steps and rubble, so it gets harder with distance).
 - The Tracks screen builds, saves and deletes custom tracks and picks the training track. Changing the track keeps the brain and starts a new chart.
