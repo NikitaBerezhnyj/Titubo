@@ -1,0 +1,160 @@
+use crate::theme;
+use eframe::egui::{self, Color32, Pos2, Rect, Shape, Stroke, pos2, vec2};
+use titubo::attempt::Attempt;
+use titubo::creature::{BONE_RADIUS, HEAD_RADIUS};
+use titubo::track::Ground;
+use titubo::trainer::Trainer;
+
+/// Pixels per meter.
+const ZOOM: std::ops::RangeInclusive<f32> = 12.0..=400.0;
+/// How far the ground is drawn past the ends of the track, in meters.
+const BEYOND: f32 = 1000.0;
+/// How high above the ground the following camera looks, in meters.
+const EYE_HEIGHT: f32 = 1.8;
+
+pub struct Camera {
+    pub follow: bool,
+    /// Pixels per meter.
+    zoom: f32,
+    /// The point in the middle of the view, in meters.
+    center: Pos2,
+}
+
+impl Default for Camera {
+    fn default() -> Self {
+        Self {
+            follow: true,
+            zoom: 90.0,
+            center: pos2(0.0, EYE_HEIGHT),
+        }
+    }
+}
+
+/// Draws the track with the running generation, the leader solid and the rest as ghosts.
+/// `hurry` is how much faster than real time the creatures move.
+pub fn training(ui: &mut egui::Ui, trainer: &Trainer, camera: &mut Camera, hurry: f32) {
+    let area = ui.available_rect_before_wrap();
+    let response = ui.allocate_rect(area, egui::Sense::click_and_drag());
+    let leader = &trainer.attempts()[trainer.leader()];
+    let ground = trainer.ground();
+
+    if response.dragged() {
+        camera.follow = false;
+        let moved = response.drag_delta() / camera.zoom;
+        camera.center += vec2(-moved.x, moved.y);
+    }
+    if let Some(pointer) = response.hover_pos() {
+        let factor = ui.input(|i| (i.smooth_scroll_delta().y * 0.004).exp() * i.zoom_delta());
+        let zoom = (camera.zoom * factor).clamp(*ZOOM.start(), *ZOOM.end());
+        if !camera.follow {
+            // Keeps what is under the pointer where it is.
+            let offset = pointer - area.center();
+            let shift = offset / camera.zoom - offset / zoom;
+            camera.center += vec2(shift.x, -shift.y);
+        }
+        camera.zoom = zoom;
+    }
+    if camera.follow {
+        let [x, _] = leader.simulation().head();
+        let target = pos2(x, ground.height_at(x) + EYE_HEIGHT);
+        let seconds = ui.input(|i| i.stable_dt);
+        let closed = 1.0 - (-6.0 * hurry * seconds).exp();
+        camera.center += (target - camera.center) * closed;
+    }
+
+    let Camera { zoom, center, .. } = *camera;
+    let screen = |[x, y]: [f32; 2]| area.center() + vec2(x - center.x, center.y - y) * zoom;
+    let painter = ui.painter_at(area);
+    painter.rect_filled(area, 0.0, theme::SKY);
+    draw_ground(&painter, area, ground, zoom, &screen);
+
+    for attempt in trainer.attempts() {
+        let color = if attempt.is_over() {
+            theme::FALLEN
+        } else {
+            theme::GHOST
+        };
+        creature(&painter, attempt, color, zoom, &screen);
+    }
+    creature(&painter, leader, theme::LEADER, zoom, &screen);
+}
+
+fn draw_ground(
+    painter: &egui::Painter,
+    area: Rect,
+    ground: &Ground,
+    zoom: f32,
+    screen: &impl Fn([f32; 2]) -> Pos2,
+) {
+    let mut points = ground.points().to_vec();
+    points[0][0] -= BEYOND;
+    points.last_mut().expect("ground has points")[0] += BEYOND;
+
+    // A mesh, because the outline is concave and separate polygons would show seams.
+    let mut mesh = egui::Mesh::default();
+    let mut outline: Vec<Pos2> = Vec::new();
+    for pair in points.windows(2) {
+        let (a, b) = (screen(pair[0]), screen(pair[1]));
+        if b.x < area.left() || a.x > area.right() {
+            continue;
+        }
+        if outline.is_empty() {
+            outline.push(a);
+        }
+        outline.push(b);
+        let first = mesh.vertices.len() as u32;
+        let floor = area.bottom().max(a.y).max(b.y);
+        for corner in [a, b, pos2(b.x, floor), pos2(a.x, floor)] {
+            mesh.colored_vertex(corner, theme::GROUND);
+        }
+        mesh.add_triangle(first, first + 1, first + 2);
+        mesh.add_triangle(first, first + 2, first + 3);
+    }
+    painter.add(mesh);
+    painter.add(Shape::line(outline, Stroke::new(2.0, theme::GROUND_EDGE)));
+
+    // Distance marks show movement while the camera follows over flat ground.
+    let spacing = [1.0, 2.0, 5.0, 10.0, 20.0]
+        .into_iter()
+        .find(|meters| meters * zoom >= 70.0)
+        .unwrap_or(50.0);
+    let left = screen([0.0, 0.0]).x;
+    let first = ((area.left() - left) / (spacing * zoom)).floor().max(0.0) as usize;
+    let last = ((area.right() - left) / (spacing * zoom)).ceil().max(0.0) as usize;
+    for mark in first..=last {
+        let x = mark as f32 * spacing;
+        let top = screen([x, ground.height_at(x)]);
+        painter.line_segment(
+            [top, top + vec2(0.0, 10.0)],
+            Stroke::new(2.0, theme::GROUND_EDGE),
+        );
+        painter.text(
+            top + vec2(0.0, 14.0),
+            egui::Align2::CENTER_TOP,
+            format!("{x} m"),
+            egui::FontId::proportional(13.0),
+            theme::INK,
+        );
+    }
+}
+
+fn creature(
+    painter: &egui::Painter,
+    attempt: &Attempt,
+    color: Color32,
+    zoom: f32,
+    screen: &impl Fn([f32; 2]) -> Pos2,
+) {
+    let simulation = attempt.simulation();
+    // A broken simulation has no meaningful positions.
+    if simulation.exploded() {
+        return;
+    }
+    let width = 2.0 * BONE_RADIUS * zoom;
+    for bone in 0..simulation.bones() {
+        let [joint, end] = simulation.bone(bone).map(screen);
+        painter.line_segment([joint, end], Stroke::new(width, color));
+        painter.circle_filled(end, width / 2.0, color);
+    }
+    painter.circle_filled(screen(simulation.head()), HEAD_RADIUS * zoom, color);
+}
