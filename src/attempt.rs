@@ -1,11 +1,9 @@
-use crate::brain::{Brain, LOOKAHEAD};
+use crate::brain::Brain;
 use crate::creature::{Invalid, Skeleton};
-use crate::physics::{DT, JOINT_LIMIT, Simulation};
+use crate::physics::{DT, Simulation};
 use crate::track::Ground;
-use std::f32::consts::TAU;
+use crate::walker::Walker;
 
-/// Beats of the rhythm clock per second.
-const CLOCK_RATE: f32 = 1.5;
 const TIME_LIMIT: usize = seconds(20.0);
 const STALL_LIMIT: usize = seconds(4.0);
 /// Gaining less than this within the stall limit is not progress.
@@ -19,12 +17,8 @@ const fn seconds(time: f32) -> usize {
 
 /// One brain trying to get as far as it can.
 pub struct Attempt {
-    simulation: Simulation,
-    ground: Ground,
-    limb_ends: Vec<usize>,
-    angles: Vec<f32>,
+    walker: Walker,
     start: f32,
-    steps: usize,
     effort: f32,
     mark: f32,
     marked_at: usize,
@@ -33,15 +27,11 @@ pub struct Attempt {
 
 impl Attempt {
     pub fn new(skeleton: &Skeleton, ground: &Ground) -> Result<Self, Invalid> {
-        let simulation = Simulation::new(skeleton, ground)?;
-        let start = simulation.head()[0];
+        let walker = Walker::new(skeleton, ground)?;
+        let start = walker.simulation().head()[0];
         Ok(Self {
-            simulation,
-            ground: ground.clone(),
-            limb_ends: skeleton.limb_ends().collect(),
-            angles: vec![0.0; skeleton.bones.len()],
+            walker,
             start,
-            steps: 0,
             effort: 0.0,
             mark: 0.0,
             marked_at: 0,
@@ -50,7 +40,7 @@ impl Attempt {
     }
 
     pub fn simulation(&self) -> &Simulation {
-        &self.simulation
+        self.walker.simulation()
     }
 
     pub fn is_over(&self) -> bool {
@@ -59,12 +49,12 @@ impl Attempt {
 
     /// How far along the track the head is from where it started.
     pub fn distance(&self) -> f32 {
-        self.simulation.head()[0] - self.start
+        self.simulation().head()[0] - self.start
     }
 
     /// What selection ranks by.
     pub fn score(&self) -> f32 {
-        if self.simulation.exploded() {
+        if self.simulation().exploded() {
             return f32::MIN;
         }
         self.distance() - EFFORT_COST * self.effort
@@ -75,44 +65,16 @@ impl Attempt {
         if self.over {
             return;
         }
-        let targets: Vec<f32> = brain
-            .think(&self.senses())
-            .iter()
-            .map(|output| output * JOINT_LIMIT)
-            .collect();
-        self.simulation.step(&targets);
-        self.steps += 1;
-
-        let mut turned = 0.0;
-        for (bone, last) in self.angles.iter_mut().enumerate() {
-            let angle = self.simulation.angle(bone);
-            turned += (angle - *last).abs();
-            *last = angle;
-        }
-        self.effort += turned / self.angles.len() as f32;
+        self.effort += self.walker.step(brain);
+        let steps = self.walker.steps();
 
         if self.distance() > self.mark + PROGRESS {
             self.mark = self.distance();
-            self.marked_at = self.steps;
+            self.marked_at = steps;
         }
-        self.over = self.simulation.head_touches_ground()
-            || self.simulation.exploded()
-            || self.steps >= TIME_LIMIT
-            || self.steps - self.marked_at >= STALL_LIMIT;
-    }
-
-    fn senses(&self) -> Vec<f32> {
-        let phase = TAU * CLOCK_RATE * self.steps as f32 * DT;
-        let [x, _] = self.simulation.head();
-        let under = self.ground.height_at(x);
-        let mut senses = vec![phase.sin(), phase.cos(), self.simulation.tilt()];
-        senses.extend(self.angles.iter().map(|angle| angle / JOINT_LIMIT));
-        senses.extend(
-            self.limb_ends
-                .iter()
-                .map(|&bone| f32::from(self.simulation.touches_ground(bone))),
-        );
-        senses.extend(LOOKAHEAD.map(|ahead| self.ground.height_at(x + ahead) - under));
-        senses
+        self.over = self.simulation().head_touches_ground()
+            || self.simulation().exploded()
+            || steps >= TIME_LIMIT
+            || steps - self.marked_at >= STALL_LIMIT;
     }
 }

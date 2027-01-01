@@ -7,3 +7,4 @@ pub mod saving;
 pub mod storage;
 pub mod track;
 pub mod trainer;
+mod walker;
