@@ -1,7 +1,7 @@
 use crate::theme;
 use eframe::egui::{self, Color32, Pos2, Rect, Shape, Stroke, pos2, vec2};
 use titubo::attempt::Attempt;
-use titubo::creature::{BONE_RADIUS, HEAD_RADIUS};
+use titubo::creature::{BONE_RADIUS, Creature, HEAD_RADIUS};
 use titubo::track::Ground;
 use titubo::trainer::Trainer;
 
@@ -32,7 +32,13 @@ impl Default for Camera {
 
 /// Draws the track with the running generation, the leader solid and the rest as ghosts.
 /// `hurry` is how much faster than real time the creatures move.
-pub fn training(ui: &mut egui::Ui, trainer: &Trainer, camera: &mut Camera, hurry: f32) {
+pub fn training(
+    ui: &mut egui::Ui,
+    trainer: &Trainer,
+    drawn: &Creature,
+    camera: &mut Camera,
+    hurry: f32,
+) {
     let area = ui.available_rect_before_wrap();
     let response = ui.allocate_rect(area, egui::Sense::click_and_drag());
     let leader = &trainer.attempts()[trainer.leader()];
@@ -78,9 +84,9 @@ pub fn training(ui: &mut egui::Ui, trainer: &Trainer, camera: &mut Camera, hurry
         } else {
             theme::GHOST
         };
-        creature(&painter, attempt, color, zoom, &screen);
+        creature(&painter, attempt, drawn, color, zoom, &screen);
     }
-    creature(&painter, leader, theme::LEADER, zoom, &screen);
+    creature(&painter, leader, drawn, theme::LEADER, zoom, &screen);
 }
 
 fn draw_ground(
@@ -145,6 +151,7 @@ fn draw_ground(
 fn creature(
     painter: &egui::Painter,
     attempt: &Attempt,
+    drawn: &Creature,
     color: Color32,
     zoom: f32,
     screen: &impl Fn([f32; 2]) -> Pos2,
@@ -154,11 +161,22 @@ fn creature(
     if simulation.exploded() {
         return;
     }
+    for (index, stroke) in drawn.strokes.iter().enumerate() {
+        let points = simulation.place(index, stroke).map(screen).collect();
+        bone(painter, points, color, zoom);
+    }
+    head(painter, screen(simulation.head()), color, zoom);
+}
+
+/// Draws a bone along its stroke, given in screen coordinates.
+pub fn bone(painter: &egui::Painter, points: Vec<Pos2>, color: Color32, zoom: f32) {
     let width = 2.0 * BONE_RADIUS * zoom;
-    for bone in 0..simulation.bones() {
-        let [joint, end] = simulation.bone(bone).map(screen);
-        painter.line_segment([joint, end], Stroke::new(width, color));
+    for &end in points.first().into_iter().chain(points.last()) {
         painter.circle_filled(end, width / 2.0, color);
     }
-    painter.circle_filled(screen(simulation.head()), HEAD_RADIUS * zoom, color);
+    painter.add(Shape::line(points, Stroke::new(width, color)));
+}
+
+pub fn head(painter: &egui::Painter, center: Pos2, color: Color32, zoom: f32) {
+    painter.circle_filled(center, HEAD_RADIUS * zoom, color);
 }

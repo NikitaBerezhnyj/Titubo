@@ -11,6 +11,11 @@ pub const LEADER: Color32 = Color32::from_rgb(34, 92, 196);
 pub const GHOST: Color32 = Color32::from_black_alpha(22);
 pub const FALLEN: Color32 = Color32::from_black_alpha(8);
 
+pub const GRID: Color32 = Color32::from_black_alpha(14);
+pub const JOINT: Color32 = Color32::WHITE;
+pub const SELECTED: Color32 = Color32::from_rgb(214, 120, 20);
+pub const REFUSED: Color32 = Color32::from_rgb(180, 40, 40);
+
 pub fn apply(ctx: &egui::Context) {
     let mut fonts = FontDefinitions::default();
     let mut rubik = FontData::from_static(include_bytes!("../assets/Rubik.ttf"));

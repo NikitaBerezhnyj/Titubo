@@ -6,6 +6,8 @@ pub const HEAD_RADIUS: f32 = 0.18;
 pub const BONE_RADIUS: f32 = 0.05;
 pub const BONE_LENGTH: RangeInclusive<f32> = 0.2..=2.0;
 pub const MAX_BONES: usize = 16;
+/// How far below the head a bone must reach for the head to start off the ground.
+const HEAD_CLEARANCE: f32 = 0.02;
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Bone {
@@ -16,9 +18,31 @@ pub struct Bone {
 }
 
 /// A head at the origin and the bones hanging from it, drawn facing right.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Skeleton {
     pub bones: Vec<Bone>,
+}
+
+/// A skeleton and how each of its bones was drawn.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Creature {
+    pub skeleton: Skeleton,
+    /// One line per bone, from its joint to its far end, relative to the joint.
+    pub strokes: Vec<Vec<[f32; 2]>>,
+}
+
+impl Creature {
+    /// A creature whose bones are drawn as the straight segments they are.
+    pub fn straight(skeleton: Skeleton) -> Self {
+        let strokes = (0..skeleton.bones.len())
+            .map(|bone| {
+                let [x, y] = skeleton.start(bone);
+                let [end_x, end_y] = skeleton.bones[bone].end;
+                vec![[0.0, 0.0], [end_x - x, end_y - y]]
+            })
+            .collect();
+        Self { skeleton, strokes }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -29,6 +53,8 @@ pub enum Invalid {
     Detached(usize),
     TooShort(usize),
     TooLong(usize),
+    /// Nothing holds the head up, so every attempt would end as it starts.
+    HeadOnGround,
 }
 
 impl fmt::Display for Invalid {
@@ -49,6 +75,12 @@ impl fmt::Display for Invalid {
                 bone + 1,
                 BONE_LENGTH.end()
             ),
+            Invalid::HeadOnGround => {
+                write!(
+                    f,
+                    "The head is on the ground: add a bone reaching below it."
+                )
+            }
         }
     }
 }
@@ -87,6 +119,10 @@ impl Skeleton {
             if length > BONE_LENGTH.end() + 1e-4 {
                 return Err(Invalid::TooLong(index));
             }
+        }
+        let holds_head = |bone: &Bone| bone.end[1] - BONE_RADIUS < -HEAD_RADIUS - HEAD_CLEARANCE;
+        if !self.bones.iter().any(holds_head) {
+            return Err(Invalid::HeadOnGround);
         }
         Ok(())
     }
