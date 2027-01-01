@@ -47,7 +47,7 @@
 
 ## feat: track editor
 
-- [ ] feat: build custom tracks from pieces
+- [x] feat: build custom tracks from pieces
   - Do: the Tracks screen: add, reorder, resize and remove pieces with a preview; save, delete, choose the training track.
   - Done when: a custom track can be trained on and is still there after a restart.
 
