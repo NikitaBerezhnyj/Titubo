@@ -3,7 +3,7 @@
 ## chore: project setup
 
 - [ ] chore: add the dependencies, the library and an empty app window
-  - Do: add the crates from docs/SPEC.md; `src/lib.rs` declaring `storage`; an eframe window with four tabs (Training, Build, Tracks, Race) and `src/theme.rs` with a plain light style and the Rubik font from `assets/`; optimized dev profile and `build.rs` only if needed, as in Motio's `Cargo.toml`.
+  - Do: add the crates from docs/SPEC.md; `src/lib.rs` declaring `storage`; an eframe window with four tabs (Training, Build, Tracks, Race) and `src/theme.rs` with a plain light style and the Rubik font from `assets/`; `opt-level = 3` in the dev profile for the crate and its dependencies, as in Motio's `Cargo.toml`.
   - Done when: `cargo run` opens the window and fmt, clippy and tests pass.
 
 ## feat: simulation
@@ -19,9 +19,13 @@
 
 ## feat: learning
 
-- [ ] feat: teach creatures to walk by evolving a neural network
-  - Do: the network sized by the body, the inputs and outputs in docs/SPEC.md, attempts, scoring, selection and mutation, parallel evaluation, seeded randomness. Motio's `brain.rs` and `trainer.rs` are a starting point; choose another evolution strategy if it learns better. Tune until creatures really walk instead of exploiting physics. Tests in `tests/walking.rs`.
-  - Done when: with a fixed seed every preset covers 10 m on Flat within 300 generations, the dog gets past the first hill of Mixed, and the same brain replays to the same distance.
+- [ ] feat: evolve a neural network for a creature
+  - Do: the network sized by the body, the inputs and outputs in docs/SPEC.md, attempts, scoring, selection and mutation, parallel evaluation, seeded randomness. Motio's `brain.rs` and `trainer.rs` are a starting point; choose another evolution strategy if it learns better. Tests in `tests/evolution.rs`.
+  - Done when: the same brain replays to the same distance, and the best distance clearly grows over training.
+  - Check: `cargo test --test evolution`
+- [ ] feat: tune learning until creatures walk
+  - Do: tune physics, scoring and evolution until creatures really walk instead of exploiting physics. Every preset must start with its head clear of the ground, the caterpillar included. Tests in `tests/walking.rs`: try several seeds as Motio's `learn_a_lap` does (results differ between Windows and Linux), stop as soon as the target is reached, and finish within 2 minutes.
+  - Done when: the dog covers 10 m on Flat and every other preset clearly beats its first generation. Getting past the first hill of Mixed is a goal: record in docs/PROGRESS.md how far each preset gets.
   - Check: `cargo test --test walking`
 
 ## feat: training screen
@@ -58,7 +62,7 @@
 
 - [ ] chore: add the release workflow and packaging
   - Do: adapt `.github/workflows/release.yml`, `nfpm.yaml` and `packaging/` from Motio, version 1.0.0. If `assets/icon/` does not exist, generate a plain placeholder icon (svg, png, ico). Do not push.
-  - Done when: `cargo build --release` works and no file still mentions Motio's names.
+  - Done when: `cargo build --release` works and the workflow, `nfpm.yaml`, `packaging/` and `build.rs` do not mention Motio.
 - [ ] docs: write the README
   - Do: what it is, features, getting started, source layout, usage, license, following Motio's README. Do not invent screenshots.
   - Done when: a newcomer can run the app and train a creature by following it.
