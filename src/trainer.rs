@@ -13,6 +13,7 @@ const TOURNAMENT: usize = 5;
 /// Evolves the brains of one creature on one track.
 pub struct Trainer {
     skeleton: Skeleton,
+    track: Track,
     ground: Ground,
     brains: Vec<Brain>,
     attempts: Vec<Attempt>,
@@ -32,6 +33,7 @@ impl Trainer {
         let attempts = attempts(&skeleton, &ground)?;
         Ok(Self {
             skeleton,
+            track: track.clone(),
             ground,
             brains,
             attempts,
@@ -60,6 +62,10 @@ impl Trainer {
     /// The running generation, one attempt per brain.
     pub fn attempts(&self) -> &[Attempt] {
         &self.attempts
+    }
+
+    pub fn track(&self) -> &Track {
+        &self.track
     }
 
     pub fn ground(&self) -> &Ground {

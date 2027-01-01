@@ -37,7 +37,7 @@ impl Training {
     pub fn new() -> Self {
         let creature = Creature::straight(Skeleton::biped());
         let mut training = Self {
-            trainer: start(&creature),
+            trainer: start(&creature, &Track::mixed()),
             creature,
             camera: view::Camera::default(),
             speed: 1,
@@ -67,6 +67,24 @@ impl Training {
         } else {
             self.begin(creature, "Creature");
         }
+        self.save();
+    }
+
+    pub fn track(&self) -> &Track {
+        self.trainer.track()
+    }
+
+    /// Keeps the brain; on a different track the chart starts over.
+    pub fn set_track(&mut self, track: &Track) {
+        if track == self.trainer.track() {
+            return;
+        }
+        let saved = Saved::new(self.name.clone(), self.creature.clone(), &self.trainer);
+        self.trainer = saved
+            .trainer(track, fastrand::u64(..))
+            .expect("the creature is valid");
+        self.camera = view::Camera::default();
+        self.pending = 0.0;
         self.save();
     }
 
@@ -272,7 +290,7 @@ impl Training {
 
     fn resume(&mut self, id: u32, saved: Saved) {
         self.trainer = saved
-            .trainer(&Track::mixed(), fastrand::u64(..))
+            .trainer(&saved.track, fastrand::u64(..))
             .expect("loading checks the creature");
         self.creature = saved.creature;
         self.id = Some(id);
@@ -364,7 +382,7 @@ impl Training {
     }
 
     fn restart(&mut self, creature: Creature) {
-        self.trainer = start(&creature);
+        self.trainer = start(&creature, self.trainer.track());
         self.creature = creature;
         self.camera = view::Camera::default();
         self.pending = 0.0;
@@ -372,7 +390,7 @@ impl Training {
 }
 
 /// The name, numbered if a saved creature already has it.
-fn unused_name(name: &str, saved: &[(u32, String)]) -> String {
+pub fn unused_name(name: &str, saved: &[(u32, String)]) -> String {
     let taken = |candidate: &str| saved.iter().any(|(_, other)| other == candidate);
     std::iter::once(name.to_owned())
         .chain((2..).map(|number| format!("{name} {number}")))
@@ -380,7 +398,7 @@ fn unused_name(name: &str, saved: &[(u32, String)]) -> String {
         .expect("the numbers do not run out")
 }
 
-fn start(creature: &Creature) -> Trainer {
+fn start(creature: &Creature, track: &Track) -> Trainer {
     let skeleton = creature.skeleton.clone();
-    Trainer::new(skeleton, &Track::mixed(), fastrand::u64(..)).expect("the creature is valid")
+    Trainer::new(skeleton, track, fastrand::u64(..)).expect("the creature is valid")
 }

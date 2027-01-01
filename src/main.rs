@@ -2,11 +2,13 @@
 
 mod drawing;
 mod theme;
+mod tracks;
 mod training;
 mod view;
 
 use drawing::Drawing;
 use eframe::egui;
+use tracks::Tracks;
 use training::Training;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -21,6 +23,7 @@ struct App {
     screen: Screen,
     training: Training,
     drawing: Drawing,
+    tracks: Tracks,
 }
 
 impl eframe::App for App {
@@ -45,7 +48,13 @@ impl eframe::App for App {
                     self.screen = Screen::Training;
                 }
             }
-            _ => {
+            Screen::Tracks => {
+                if let Some(track) = self.tracks.ui(ui, self.training.track()) {
+                    self.training.set_track(&track);
+                    self.screen = Screen::Training;
+                }
+            }
+            Screen::Race => {
                 egui::CentralPanel::default().show(ui, |_| {});
             }
         }
@@ -64,9 +73,11 @@ fn main() -> eframe::Result {
         options,
         Box::new(|context| {
             theme::apply(&context.egui_ctx);
+            let training = Training::new();
             Ok(Box::new(App {
                 screen: Screen::Training,
-                training: Training::new(),
+                tracks: Tracks::new(training.track()),
+                training,
                 drawing: Drawing::default(),
             }))
         }),

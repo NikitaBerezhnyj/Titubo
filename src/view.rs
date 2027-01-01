@@ -6,7 +6,7 @@ use titubo::track::Ground;
 use titubo::trainer::Trainer;
 
 /// Pixels per meter.
-const ZOOM: std::ops::RangeInclusive<f32> = 12.0..=400.0;
+const ZOOM: std::ops::RangeInclusive<f32> = 6.0..=400.0;
 /// How far the ground is drawn past the ends of the track, in meters.
 const BEYOND: f32 = 1000.0;
 /// How high above the ground the following camera looks, in meters.
@@ -30,6 +30,67 @@ impl Default for Camera {
     }
 }
 
+impl Camera {
+    /// A free camera over the start of a track, far enough to show several pieces.
+    pub fn overview() -> Self {
+        Self {
+            follow: false,
+            zoom: 25.0,
+            center: pos2(15.0, EYE_HEIGHT),
+        }
+    }
+
+    pub fn look_at(&mut self, x: f32, ground_height: f32) {
+        self.center = pos2(x, ground_height + EYE_HEIGHT);
+    }
+
+    /// Pans on drag and zooms on scroll.
+    fn steer(&mut self, ui: &egui::Ui, response: &egui::Response, area: Rect) {
+        if response.dragged() {
+            self.follow = false;
+            let moved = response.drag_delta() / self.zoom;
+            self.center += vec2(-moved.x, moved.y);
+        }
+        if let Some(pointer) = response.hover_pos() {
+            let factor = ui.input(|i| (i.smooth_scroll_delta().y * 0.004).exp() * i.zoom_delta());
+            let zoom = (self.zoom * factor).clamp(*ZOOM.start(), *ZOOM.end());
+            if !self.follow {
+                // Keeps what is under the pointer where it is.
+                let offset = pointer - area.center();
+                let shift = offset / self.zoom - offset / zoom;
+                self.center += vec2(shift.x, -shift.y);
+            }
+            self.zoom = zoom;
+        }
+    }
+
+    fn screen(&self, area: Rect) -> impl Fn([f32; 2]) -> Pos2 + use<> {
+        let Camera { zoom, center, .. } = *self;
+        move |[x, y]| area.center() + vec2(x - center.x, center.y - y) * zoom
+    }
+}
+
+/// Draws a track on its own, with the stretch between `marked` pointed out.
+pub fn preview(ui: &mut egui::Ui, ground: &Ground, marked: Option<[f32; 2]>, camera: &mut Camera) {
+    let area = ui.available_rect_before_wrap();
+    let response = ui.allocate_rect(area, egui::Sense::click_and_drag());
+    camera.steer(ui, &response, area);
+
+    let screen = camera.screen(area);
+    let painter = ui.painter_at(area);
+    painter.rect_filled(area, 0.0, theme::SKY);
+    draw_ground(&painter, area, ground, camera.zoom, &screen);
+    if let Some([start, end]) = marked {
+        let stretch = ground
+            .points()
+            .iter()
+            .filter(|[x, _]| (start - 1e-3..=end + 1e-3).contains(x))
+            .map(|&point| screen(point))
+            .collect();
+        painter.add(Shape::line(stretch, Stroke::new(4.0, theme::SELECTED)));
+    }
+}
+
 /// Draws the track with the running generation, the leader solid and the rest as ghosts.
 /// `hurry` is how much faster than real time the creatures move.
 pub fn training(
@@ -44,22 +105,7 @@ pub fn training(
     let leader = &trainer.attempts()[trainer.leader()];
     let ground = trainer.ground();
 
-    if response.dragged() {
-        camera.follow = false;
-        let moved = response.drag_delta() / camera.zoom;
-        camera.center += vec2(-moved.x, moved.y);
-    }
-    if let Some(pointer) = response.hover_pos() {
-        let factor = ui.input(|i| (i.smooth_scroll_delta().y * 0.004).exp() * i.zoom_delta());
-        let zoom = (camera.zoom * factor).clamp(*ZOOM.start(), *ZOOM.end());
-        if !camera.follow {
-            // Keeps what is under the pointer where it is.
-            let offset = pointer - area.center();
-            let shift = offset / camera.zoom - offset / zoom;
-            camera.center += vec2(shift.x, -shift.y);
-        }
-        camera.zoom = zoom;
-    }
+    camera.steer(ui, &response, area);
     if camera.follow {
         let [x, _] = leader.simulation().head();
         let target = pos2(x, ground.height_at(x) + EYE_HEIGHT);
@@ -72,8 +118,8 @@ pub fn training(
         }
     }
 
-    let Camera { zoom, center, .. } = *camera;
-    let screen = |[x, y]: [f32; 2]| area.center() + vec2(x - center.x, center.y - y) * zoom;
+    let zoom = camera.zoom;
+    let screen = camera.screen(area);
     let painter = ui.painter_at(area);
     painter.rect_filled(area, 0.0, theme::SKY);
     draw_ground(&painter, area, ground, zoom, &screen);
