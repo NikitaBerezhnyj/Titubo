@@ -82,8 +82,9 @@ impl Racing {
             ui.ctx().request_repaint();
         }
         egui::Panel::right("race")
-            .exact_size(320.0)
+            .exact_size(360.0)
             .resizable(false)
+            .frame(theme::panel())
             .show(ui, |ui| {
                 egui::ScrollArea::vertical()
                     .auto_shrink(false)
@@ -104,7 +105,7 @@ impl Racing {
     }
 
     fn entry(&mut self, ui: &mut Ui) {
-        ui.heading("Creatures");
+        ui.label(theme::title("Race"));
         ui.label(format!(
             "Pick {} to {} saved creatures.",
             RACERS.start(),
@@ -144,8 +145,7 @@ impl Racing {
 
         ui.separator();
         let enough = RACERS.contains(&self.picked.len());
-        let start = egui::Button::new("Start race");
-        if ui.add_enabled(enough, start).clicked() {
+        if theme::primary(ui, enough, "Start race").clicked() {
             self.start();
         }
         if !enough {
@@ -194,7 +194,7 @@ impl Racing {
         ui.separator();
         ui.toggle_value(&mut self.camera.follow, "Follow the leader")
             .on_hover_text("Scroll to zoom, drag to pan");
-        if ui.button("New race").clicked() {
+        if theme::primary(ui, true, "New race").clicked() {
             self.race = None;
             self.camera = view::Camera::overview();
             self.refresh();
