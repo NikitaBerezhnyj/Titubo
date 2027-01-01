@@ -1,10 +1,25 @@
 {
     "cSpell.words": [
+        "appimage",
+        "appimagetool",
         "clippy",
+        "CONV",
+        "dtolnay",
         "eframe",
         "egui",
+        "esac",
         "fastrand",
+        "github",
+        "GITHUB",
+        "GOPATH",
+        "goreleaser",
+        "Inno",
+        "innosetup",
+        "ISCC",
+        "linux",
         "nfpm",
-        "serde"
+        "RUSTFLAGS",
+        "serde",
+        "tzip"
     ]
 }
