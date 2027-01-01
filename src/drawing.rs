@@ -32,6 +32,8 @@ pub struct Drawing {
     zoom: f32,
     /// The point in the middle of the view, in meters.
     center: [f32; 2],
+    /// Draws bones as straight lines, as holding Shift does.
+    straight: bool,
 }
 
 impl Default for Drawing {
@@ -43,6 +45,7 @@ impl Default for Drawing {
             refused: None,
             zoom: 150.0,
             center: [0.0, -0.5],
+            straight: false,
         }
     }
 }
@@ -92,6 +95,12 @@ impl Drawing {
             BONE_LENGTH.end()
         ));
         ui.weak("Scroll to zoom, drag with the right button to pan.");
+
+        ui.horizontal(|ui| {
+            ui.selectable_value(&mut self.straight, false, "Freehand");
+            ui.selectable_value(&mut self.straight, true, "Straight line")
+                .on_hover_text("Or hold Shift while drawing");
+        });
 
         ui.separator();
         let bones = self.editor.creature().skeleton.bones.len();
@@ -176,6 +185,9 @@ impl Drawing {
         if let Some(at) = response.interact_pointer_pos()
             && let Some(draft) = &mut self.draft
         {
+            if self.straight || ui.input(|i| i.modifiers.shift) {
+                draft.points.truncate(1);
+            }
             draft.points.push(meters(at));
         }
         if response.drag_stopped_by(PointerButton::Primary) {
