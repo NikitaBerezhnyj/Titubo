@@ -1,7 +1,7 @@
 use crate::{theme, view};
 use eframe::egui::{self, Ui};
 use std::time::{Duration, Instant};
-use titubo::creature::Skeleton;
+use titubo::creature::{Creature, Skeleton};
 use titubo::physics::DT;
 use titubo::track::Track;
 use titubo::trainer::{POPULATION, Trainer};
@@ -12,7 +12,7 @@ const BUDGET: Duration = Duration::from_millis(10);
 const CHUNK: usize = 8;
 
 pub struct Training {
-    preset: &'static str,
+    creature: Creature,
     trainer: Trainer,
     camera: view::Camera,
     speed: u32,
@@ -23,13 +23,10 @@ pub struct Training {
 
 impl Training {
     pub fn new() -> Self {
-        let (preset, skeleton) = Skeleton::presets()
-            .into_iter()
-            .next()
-            .expect("there are presets");
+        let creature = Creature::straight(Skeleton::biped());
         Self {
-            preset,
-            trainer: start(skeleton),
+            trainer: start(&creature),
+            creature,
             camera: view::Camera::default(),
             speed: 1,
             paused: false,
@@ -59,7 +56,7 @@ impl Training {
             .frame(egui::Frame::new())
             .show(ui, |ui| {
                 let hurry = self.speed as f32;
-                view::training(ui, &self.trainer, &mut self.camera, hurry);
+                view::training(ui, &self.trainer, &self.creature, &mut self.camera, hurry);
             });
     }
 
@@ -80,12 +77,18 @@ impl Training {
         ui.horizontal_wrapped(|ui| {
             for (name, skeleton) in Skeleton::presets() {
                 // Picking the current one again must not erase its training.
-                if ui.selectable_label(self.preset == name, name).clicked() && self.preset != name {
-                    self.preset = name;
-                    self.restart(skeleton);
+                let current = self.creature.skeleton == skeleton;
+                if ui.selectable_label(current, name).clicked() && !current {
+                    self.restart(Creature::straight(skeleton));
                 }
             }
         });
+        if Skeleton::presets()
+            .iter()
+            .all(|(_, skeleton)| *skeleton != self.creature.skeleton)
+        {
+            ui.label("Training the creature you drew.");
+        }
 
         ui.separator();
         ui.horizontal(|ui| {
@@ -117,12 +120,7 @@ impl Training {
         ui.menu_button("Restart training", |ui| {
             ui.label("Everything this creature has learned will be lost.");
             if ui.button("Yes, start over").clicked() {
-                let skeleton = Skeleton::presets()
-                    .into_iter()
-                    .find(|(name, _)| *name == self.preset);
-                if let Some((_, skeleton)) = skeleton {
-                    self.restart(skeleton);
-                }
+                self.restart(self.creature.clone());
             }
         });
     }
@@ -162,13 +160,15 @@ impl Training {
             });
     }
 
-    fn restart(&mut self, skeleton: Skeleton) {
-        self.trainer = start(skeleton);
+    fn restart(&mut self, creature: Creature) {
+        self.trainer = start(&creature);
+        self.creature = creature;
         self.camera = view::Camera::default();
         self.pending = 0.0;
     }
 }
 
-fn start(skeleton: Skeleton) -> Trainer {
-    Trainer::new(skeleton, &Track::mixed(), fastrand::u64(..)).expect("presets are valid")
+fn start(creature: &Creature) -> Trainer {
+    let skeleton = creature.skeleton.clone();
+    Trainer::new(skeleton, &Track::mixed(), fastrand::u64(..)).expect("the creature is valid")
 }
