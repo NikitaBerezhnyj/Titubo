@@ -30,7 +30,7 @@ impl Brain {
         let inputs = Self::inputs_for(skeleton);
         let outputs = skeleton.bones.len();
         let hidden = (inputs + 1) * HIDDEN;
-        let weights = (0..hidden + (HIDDEN + 1) * outputs)
+        let weights = (0..weight_count(inputs, outputs))
             .map(|i| {
                 let scale = if i < hidden { 1.0 } else { FIRST_OUTPUT_SCALE };
                 gaussian(rng) * scale
@@ -41,6 +41,13 @@ impl Brain {
             outputs,
             weights,
         }
+    }
+
+    /// Whether this brain can drive that body; a loaded one might not.
+    pub fn fits(&self, skeleton: &Skeleton) -> bool {
+        self.inputs == Self::inputs_for(skeleton)
+            && self.outputs == skeleton.bones.len()
+            && self.weights.len() == weight_count(self.inputs, self.outputs)
     }
 
     pub fn inputs(&self) -> usize {
@@ -74,6 +81,10 @@ impl Brain {
             weights: genes.collect(),
         }
     }
+}
+
+fn weight_count(inputs: usize, outputs: usize) -> usize {
+    (inputs + 1) * HIDDEN + (HIDDEN + 1) * outputs
 }
 
 fn layer(weights: &[f32], inputs: &[f32]) -> Vec<f32> {

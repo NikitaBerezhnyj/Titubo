@@ -17,6 +17,7 @@ pub struct Trainer {
     brains: Vec<Brain>,
     attempts: Vec<Attempt>,
     history: Vec<f32>,
+    generations: usize,
     rng: Rng,
 }
 
@@ -35,8 +36,25 @@ impl Trainer {
             brains,
             attempts,
             history: Vec::new(),
+            generations: 0,
             rng,
         })
+    }
+
+    /// Continues from what was learned earlier: the champion runs again unchanged,
+    /// among mutations of itself. The champion must fit the skeleton.
+    pub fn resume(&mut self, champion: Brain, generations: usize, history: Vec<f32>) {
+        for brain in &mut self.brains[1..] {
+            *brain = Brain::child(&champion, &champion, &mut self.rng);
+        }
+        self.brains[0] = champion;
+        self.generations = generations;
+        self.history = history;
+    }
+
+    /// How many generations have finished, over every track.
+    pub fn generations(&self) -> usize {
+        self.generations
     }
 
     /// The running generation, one attempt per brain.
@@ -68,7 +86,7 @@ impl Trainer {
     /// The best brain of the last finished generation.
     pub fn champion(&self) -> Option<&Brain> {
         // Selection keeps the winner first.
-        (!self.history.is_empty()).then(|| &self.brains[0])
+        (self.generations > 0).then(|| &self.brains[0])
     }
 
     /// Advances every attempt by up to `steps`, on all cores. Returns true when that
@@ -105,6 +123,7 @@ impl Trainer {
         let score = |i: usize| self.attempts[i].score();
         ranked.sort_by(|&a, &b| score(b).total_cmp(&score(a)));
         self.history.push(self.attempts[ranked[0]].distance());
+        self.generations += 1;
 
         let mut next: Vec<Brain> = ranked[..ELITES]
             .iter()
