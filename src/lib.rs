@@ -3,6 +3,7 @@ pub mod brain;
 pub mod creature;
 pub mod editor;
 pub mod physics;
+pub mod race;
 pub mod saving;
 pub mod storage;
 pub mod track;
