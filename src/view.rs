@@ -1,7 +1,8 @@
 use crate::theme;
 use eframe::egui::{self, Color32, Pos2, Rect, Shape, Stroke, pos2, vec2};
-use titubo::attempt::Attempt;
 use titubo::creature::{BONE_RADIUS, Creature, HEAD_RADIUS};
+use titubo::physics::Simulation;
+use titubo::race::Race;
 use titubo::track::Ground;
 use titubo::trainer::Trainer;
 
@@ -42,6 +43,22 @@ impl Camera {
 
     pub fn look_at(&mut self, x: f32, ground_height: f32) {
         self.center = pos2(x, ground_height + EYE_HEIGHT);
+    }
+
+    /// Glides toward the leader unless the view was panned away.
+    fn chase(&mut self, ui: &egui::Ui, ground: &Ground, leader: &Simulation, hurry: f32) {
+        if !self.follow {
+            return;
+        }
+        let [x, _] = leader.head();
+        let target = pos2(x, ground.height_at(x) + EYE_HEIGHT);
+        let seconds = ui.input(|i| i.stable_dt);
+        let closed = 1.0 - (-6.0 * hurry * seconds).exp();
+        self.center += (target - self.center) * closed;
+        // While paused nothing else asks for the frames the camera needs to arrive.
+        if (target - self.center).length() * self.zoom > 0.5 {
+            ui.ctx().request_repaint();
+        }
     }
 
     /// Pans on drag and zooms on scroll.
@@ -106,17 +123,7 @@ pub fn training(
     let ground = trainer.ground();
 
     camera.steer(ui, &response, area);
-    if camera.follow {
-        let [x, _] = leader.simulation().head();
-        let target = pos2(x, ground.height_at(x) + EYE_HEIGHT);
-        let seconds = ui.input(|i| i.stable_dt);
-        let closed = 1.0 - (-6.0 * hurry * seconds).exp();
-        camera.center += (target - camera.center) * closed;
-        // While paused nothing else asks for the frames the camera needs to arrive.
-        if (target - camera.center).length() * camera.zoom > 0.5 {
-            ui.ctx().request_repaint();
-        }
-    }
+    camera.chase(ui, ground, leader.simulation(), hurry);
 
     let zoom = camera.zoom;
     let screen = camera.screen(area);
@@ -130,9 +137,46 @@ pub fn training(
         } else {
             theme::GHOST
         };
-        creature(&painter, attempt, drawn, color, zoom, &screen);
+        creature(&painter, attempt.simulation(), drawn, color, zoom, &screen);
     }
+    let leader = leader.simulation();
     creature(&painter, leader, drawn, theme::LEADER, zoom, &screen);
+}
+
+/// Draws the racers, each in its color, with the better placed in front.
+pub fn race(ui: &mut egui::Ui, race: &Race, camera: &mut Camera) {
+    let area = ui.available_rect_before_wrap();
+    let response = ui.allocate_rect(area, egui::Sense::click_and_drag());
+    let ground = race.ground();
+
+    camera.steer(ui, &response, area);
+    let leader = &race.racers()[race.leader()];
+    camera.chase(ui, ground, leader.simulation(), 1.0);
+
+    let zoom = camera.zoom;
+    let screen = camera.screen(area);
+    let painter = ui.painter_at(area);
+    painter.rect_filled(area, 0.0, theme::SKY);
+    draw_ground(&painter, area, ground, zoom, &screen);
+
+    let finish = ground.finish();
+    let foot = screen([finish, ground.height_at(finish)]);
+    let top = foot - vec2(0.0, 2.0 * EYE_HEIGHT * zoom);
+    painter.line_segment([foot, top], Stroke::new(3.0, theme::INK));
+    painter.text(
+        top,
+        egui::Align2::CENTER_BOTTOM,
+        "Finish",
+        egui::FontId::proportional(16.0),
+        theme::INK,
+    );
+
+    for index in race.ranking().into_iter().rev() {
+        let racer = &race.racers()[index];
+        let color = theme::RACERS[index];
+        let drawn = racer.creature();
+        creature(&painter, racer.simulation(), drawn, color, zoom, &screen);
+    }
 }
 
 fn draw_ground(
@@ -196,13 +240,12 @@ fn draw_ground(
 
 fn creature(
     painter: &egui::Painter,
-    attempt: &Attempt,
+    simulation: &Simulation,
     drawn: &Creature,
     color: Color32,
     zoom: f32,
     screen: &impl Fn([f32; 2]) -> Pos2,
 ) {
-    let simulation = attempt.simulation();
     // A broken simulation has no meaningful positions.
     if simulation.exploded() {
         return;
