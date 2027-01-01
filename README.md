@@ -59,7 +59,7 @@ Where to look in `src/`:
 | `brain.rs`, `walker.rs`, `attempt.rs`, `trainer.rs`              | the network, driving a body with it, scoring, evolution           |
 | `editor.rs`, `race.rs`                                           | drawing a creature bone by bone, race rules                       |
 | `saving.rs`, `storage.rs`                                        | saved creatures and tracks, reading and writing JSON              |
-| `main.rs`, `training.rs`, `drawing.rs`, `tracks.rs`, `racing.rs` | app state and the four screens                                    |
+| `main.rs`, `training.rs`, `drawing.rs`, `tracks.rs`, `track_stage.rs`, `racing.rs` | app state and the four screens                                    |
 | `view.rs`, `theme.rs`                                            | the track view, colors and fonts                                  |
 
 `lib.rs` declares the library, which has no UI code; the tests in `tests/` run it headlessly. The product is described in [docs/SPEC.md](docs/SPEC.md), the terms in [docs/GLOSSARY.md](docs/GLOSSARY.md), and decisions in [docs/adr](docs/adr).
@@ -86,7 +86,7 @@ Training only runs while the Training screen is open. **Pause** or Space stops i
 
 ### Change the track
 
-On the **Tracks** screen, pick a preset or press **New track**, then add, reorder, resize and remove pieces. Press **Save** to keep it and **Train on this track** to move the current creature there. It keeps its brain and starts a new chart.
+On the **Tracks** screen, pick a preset or press **New track**. Click or drag a piece in from the palette, drag its block to reorder it, its right edge to stretch it and the round handle to raise it. Changes are saved as you make them, Ctrl+Z undoes them, and changing a preset makes a copy. Press **Train on this track** to move the current creature there. It keeps its brain and starts a new chart.
 
 ### Race
 
