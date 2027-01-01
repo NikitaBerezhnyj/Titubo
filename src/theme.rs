@@ -15,6 +15,7 @@ const ACCENT_PRESSED: Color32 = Color32::from_rgb(38, 62, 165);
 pub const ACCENT_SOFT: Color32 = Color32::from_rgb(225, 232, 255);
 const FILL: Color32 = Color32::from_rgb(232, 236, 245);
 const FILL_HOVER: Color32 = Color32::from_rgb(219, 225, 240);
+const TRACK: Color32 = Color32::from_rgb(190, 199, 220);
 pub const REFUSED: Color32 = Color32::from_rgb(190, 40, 50);
 
 pub const SKY: Color32 = Color32::from_rgb(232, 241, 255);
@@ -53,6 +54,34 @@ pub fn muted(text: impl Into<String>) -> RichText {
     RichText::new(text).color(MUTED)
 }
 
+pub fn strong(text: &str) -> RichText {
+    RichText::new(text).font(FontId::new(17.0, FontFamily::Name(SEMIBOLD.into())))
+}
+
+pub fn checkbox(ui: &mut Ui, enabled: bool, value: &mut bool, text: &str) -> Response {
+    ui.scope(|ui| {
+        let checked = *value;
+        let widgets = &mut ui.visuals_mut().widgets;
+        for state in [
+            &mut widgets.inactive,
+            &mut widgets.hovered,
+            &mut widgets.active,
+        ] {
+            if checked {
+                state.bg_fill = ACCENT;
+                state.bg_stroke = Stroke::NONE;
+                state.fg_stroke = Stroke::new(2.0, Color32::WHITE);
+            } else {
+                state.bg_fill = SURFACE;
+                state.bg_stroke = Stroke::new(1.5, MUTED);
+            }
+        }
+        let label = RichText::new(text).color(INK);
+        ui.add_enabled(enabled, egui::Checkbox::new(value, label))
+    })
+    .inner
+}
+
 /// The one action a screen is for.
 pub fn primary(ui: &mut Ui, enabled: bool, text: &str) -> Response {
     ui.scope(|ui| {
@@ -66,7 +95,10 @@ pub fn primary(ui: &mut Ui, enabled: bool, text: &str) -> Response {
             state.bg_stroke = Stroke::NONE;
             state.fg_stroke.color = Color32::WHITE;
         }
-        ui.add_enabled(enabled, Button::new(text).min_size(vec2(120.0, 46.0)))
+        ui.add_enabled(
+            enabled,
+            Button::new(strong(text)).min_size(vec2(120.0, 46.0)),
+        )
     })
     .inner
 }
@@ -102,7 +134,7 @@ pub fn apply(ctx: &egui::Context) {
         let spacing = &mut style.spacing;
         spacing.item_spacing = vec2(10.0, 12.0);
         spacing.button_padding = vec2(16.0, 9.0);
-        spacing.interact_size = vec2(44.0, 38.0);
+        spacing.interact_size = vec2(44.0, 44.0);
         spacing.icon_width = 22.0;
         spacing.icon_width_inner = 12.0;
         spacing.slider_width = 160.0;
@@ -137,6 +169,7 @@ pub fn apply(ctx: &egui::Context) {
             state.expansion = 0.0;
         }
         widgets.inactive.bg_stroke = Stroke::new(1.0, BORDER);
+        widgets.inactive.bg_fill = TRACK;
         widgets.hovered.bg_stroke = Stroke::new(1.0, ACCENT);
     });
 }

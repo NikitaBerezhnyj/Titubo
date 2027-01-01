@@ -86,6 +86,11 @@ impl Racing {
             .resizable(false)
             .frame(theme::panel())
             .show(ui, |ui| {
+                if self.race.is_none() {
+                    egui::Panel::bottom("start")
+                        .frame(egui::Frame::new())
+                        .show(ui, |ui| self.start_button(ui));
+                }
                 egui::ScrollArea::vertical()
                     .auto_shrink(false)
                     .show(ui, |ui| {
@@ -124,8 +129,7 @@ impl Racing {
                 format!("{} (not trained yet)", saved.name)
             };
             let enabled = trained && (entered || !full);
-            let entry = egui::Checkbox::new(&mut entered, label);
-            if ui.add_enabled(enabled, entry).changed() {
+            if theme::checkbox(ui, enabled, &mut entered, &label).changed() {
                 if entered {
                     self.picked.push(*id);
                 } else {
@@ -142,14 +146,15 @@ impl Racing {
                 self.camera = view::Camera::overview();
             }
         }
+    }
 
-        ui.separator();
+    fn start_button(&mut self, ui: &mut Ui) {
         let enough = RACERS.contains(&self.picked.len());
         if theme::primary(ui, enough, "Start race").clicked() {
             self.start();
         }
         if !enough {
-            ui.weak("Pick at least two creatures.");
+            ui.label(theme::muted("Pick at least two creatures."));
         }
         for problem in &self.problems {
             ui.colored_label(theme::REFUSED, problem);

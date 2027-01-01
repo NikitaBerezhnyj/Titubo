@@ -48,7 +48,7 @@ impl eframe::App for App {
                     } else {
                         (egui::Color32::TRANSPARENT, theme::MUTED)
                     };
-                    let text = egui::RichText::new(name).color(color);
+                    let text = theme::strong(name).color(color);
                     let tab = egui::Button::new(text)
                         .fill(fill)
                         .stroke(egui::Stroke::NONE)

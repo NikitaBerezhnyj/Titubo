@@ -59,6 +59,7 @@ impl Training {
     /// Takes over a drawn creature, keeping what was learned if only its strokes differ.
     /// The skeleton must be valid.
     pub fn train(&mut self, creature: Creature) {
+        self.paused = false;
         if creature.skeleton == self.creature.skeleton {
             self.creature = creature;
         } else {
@@ -69,6 +70,7 @@ impl Training {
 
     /// A preset starts over, unless it is already training and not yet saved.
     pub fn train_preset(&mut self, creature: Creature, name: &str) {
+        self.paused = false;
         if self.id.is_some() || self.creature.skeleton != creature.skeleton {
             self.begin(creature, name);
         }
@@ -76,6 +78,7 @@ impl Training {
 
     /// Switches to a saved creature. Returns false when its file cannot be read.
     pub fn open(&mut self, id: u32) -> bool {
+        self.paused = false;
         if self.id != Some(id) {
             self.load(id);
         }
@@ -97,6 +100,7 @@ impl Training {
 
     /// Keeps the brain; on a different track the chart starts over.
     pub fn set_track(&mut self, track: &Track) {
+        self.paused = false;
         if track == self.trainer.track() {
             return;
         }
@@ -162,24 +166,21 @@ impl Training {
         } else {
             "a custom track"
         };
-        ui.label(theme::muted(format!("Learning on {track}")));
+        let attempts = self.trainer.attempts();
+        let walking = attempts.iter().filter(|a| !a.is_over()).count();
+        let leader = attempts[self.trainer.leader()].distance();
+        ui.label(theme::muted(format!(
+            "On {track} · {walking} of {POPULATION} still going"
+        )));
         for problem in &self.problems {
             ui.colored_label(theme::REFUSED, problem);
         }
 
-        let attempts = self.trainer.attempts();
-        let walking = attempts.iter().filter(|a| !a.is_over()).count();
-        let leader = attempts[self.trainer.leader()].distance();
-        ui.add_space(8.0);
         ui.columns(2, |columns| {
             let generation = self.trainer.generations() + 1;
             number(&mut columns[0], "Generation", generation.to_string());
             number(&mut columns[1], "Leader", format!("{leader:.1} m"));
         });
-        ui.label(theme::muted(format!(
-            "{walking} of {POPULATION} still going"
-        )));
-        ui.add_space(8.0);
 
         ui.horizontal(|ui| {
             let pause = if self.paused { "Resume" } else { "Pause" };
@@ -189,9 +190,18 @@ impl Training {
             {
                 self.paused = !self.paused;
             }
-            ui.checkbox(&mut self.camera.follow, "Follow the leader")
-                .on_hover_text("Scroll to zoom, drag to pan");
+            ui.menu_button("Restart training", |ui| {
+                ui.label("Everything this creature has learned will be lost.");
+                if ui.button("Yes, start over").clicked() {
+                    self.restart(self.creature.clone());
+                    if self.id.is_some() {
+                        self.save();
+                    }
+                }
+            });
         });
+        theme::checkbox(ui, true, &mut self.camera.follow, "Follow the leader")
+            .on_hover_text("Scroll to zoom, drag to pan");
         ui.horizontal(|ui| {
             let label = ui.label("Speed");
             let slider = egui::Slider::new(&mut self.speed, 1..=100)
@@ -202,17 +212,6 @@ impl Training {
 
         ui.separator();
         self.chart(ui);
-
-        ui.separator();
-        ui.menu_button("Restart training", |ui| {
-            ui.label("Everything this creature has learned will be lost.");
-            if ui.button("Yes, start over").clicked() {
-                self.restart(self.creature.clone());
-                if self.id.is_some() {
-                    self.save();
-                }
-            }
-        });
     }
 
     fn chart(&self, ui: &mut Ui) {
@@ -222,14 +221,14 @@ impl Training {
             ui.weak("The chart appears after the first generation.");
             return;
         };
-        ui.label(format!("Last generation: {latest:.1} m"));
+        ui.label(theme::muted(format!("Last generation: {latest:.1} m")));
         let points: Vec<[f64; 2]> = history
             .iter()
             .enumerate()
             .map(|(index, &meters)| [(index + 1) as f64, f64::from(meters)])
             .collect();
         egui_plot::Plot::new("history")
-            .height(220.0)
+            .height(ui.available_height().clamp(110.0, 260.0))
             .include_x(1.0)
             .include_x(10.0)
             .include_y(0.0)
@@ -240,7 +239,11 @@ impl Training {
                     .label("generation")
                     .label_spacing(20.0..=40.0),
             ])
-            .y_axis_label("meters")
+            .custom_y_axes(vec![
+                egui_plot::AxisHints::new_y()
+                    .label("meters")
+                    .label_spacing(20.0..=40.0),
+            ])
             .allow_drag(false)
             .allow_zoom(false)
             .allow_scroll(false)

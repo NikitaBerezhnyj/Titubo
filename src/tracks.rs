@@ -67,7 +67,7 @@ impl Tracks {
             })
             .inner;
         egui::Panel::bottom("pieces")
-            .exact_size(300.0)
+            .exact_size((ui.available_height() * 0.5).max(320.0))
             .resizable(false)
             .frame(theme::panel())
             .show(ui, |ui| self.pieces(ui));
@@ -191,11 +191,14 @@ impl Tracks {
             .show(ui, |ui| {
                 for (index, piece) in self.draft.track.pieces.iter_mut().enumerate() {
                     ui.push_id(index, |ui| {
+                        let wide = ui.available_width() > 900.0;
+                        let name = format!("{}. {}", index + 1, kind_name(piece.kind));
+                        let marked = self.marked == Some(index);
+                        let mut resized = false;
                         ui.horizontal(|ui| {
-                            let name = format!("{}. {}", index + 1, kind_name(piece.kind));
-                            let marked = self.marked == Some(index);
+                            ui.spacing_mut().slider_width = 110.0;
                             let label = egui::Button::selectable(marked, name);
-                            if ui.add_sized([140.0, 36.0], label).clicked() {
+                            if ui.add_sized([130.0, 44.0], label).clicked() {
                                 change = Some(Change::Show(index));
                             }
                             let up = egui::Button::new("Up");
@@ -209,13 +212,16 @@ impl Tracks {
                             if ui.button("Remove").clicked() {
                                 change = Some(Change::Remove(index));
                             }
-                        });
-                        ui.horizontal(|ui| {
-                            if resize(ui, piece) {
-                                self.marked = Some(index);
+                            if wide {
+                                resized = resize(ui, piece);
                             }
                         });
-                        ui.separator();
+                        if !wide {
+                            ui.horizontal(|ui| resized = resize(ui, piece));
+                        }
+                        if resized {
+                            self.marked = Some(index);
+                        }
                     });
                 }
             });

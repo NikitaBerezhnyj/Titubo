@@ -7,7 +7,7 @@ use eframe::egui::{self, Ui, vec2};
 use titubo::creature::{Creature, Skeleton};
 use titubo::saving::{Saved, Store};
 
-const CARD_WIDTH: f32 = 296.0;
+const CARD_WIDTH: f32 = 294.0;
 const CARD_GAP: f32 = 16.0;
 const PORTRAIT_HEIGHT: f32 = 160.0;
 
@@ -60,6 +60,7 @@ impl Creatures {
                 Leave::Back => false,
                 Leave::Train(creature) => {
                     training.train(creature);
+                    self.drawing = Drawing::default();
                     self.refresh();
                     true
                 }
@@ -124,7 +125,7 @@ impl Creatures {
                 for (id, saved) in row {
                     let current = training.current() == Some(*id);
                     ui.push_id(id, |ui| {
-                        card(ui, &saved.creature, |ui| {
+                        card(ui, &saved.creature, current, |ui| {
                             choice =
                                 saved_controls(ui, *id, saved, current, renaming).or(choice.take());
                         });
@@ -141,7 +142,7 @@ impl Creatures {
             ui.horizontal_top(|ui| {
                 for (name, skeleton) in row {
                     let creature = Creature::straight(skeleton.clone());
-                    card(ui, &creature, |ui| {
+                    card(ui, &creature, false, |ui| {
                         ui.label(egui::RichText::new(*name).font(theme::bold(20.0)));
                         ui.horizontal(|ui| {
                             if theme::primary(ui, true, "Train").clicked() {
@@ -158,8 +159,13 @@ impl Creatures {
 }
 
 /// A creature's portrait with what can be done with it underneath.
-fn card(ui: &mut Ui, creature: &Creature, below: impl FnOnce(&mut Ui)) {
-    theme::card().show(ui, |ui| {
+fn card(ui: &mut Ui, creature: &Creature, current: bool, below: impl FnOnce(&mut Ui)) {
+    let mut frame = theme::card();
+    if current {
+        frame.stroke = egui::Stroke::new(2.0, theme::ACCENT);
+        frame.inner_margin = egui::Margin::same(17);
+    }
+    frame.show(ui, |ui| {
         ui.vertical(|ui| {
             ui.set_width(CARD_WIDTH);
             let size = vec2(CARD_WIDTH, PORTRAIT_HEIGHT);
