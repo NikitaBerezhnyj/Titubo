@@ -11,7 +11,7 @@ const STALL_LIMIT: usize = seconds(4.0);
 /// Gaining less than this within the stall limit is not progress.
 const PROGRESS: f32 = 0.2;
 /// Meters of score lost per radian turned by the average joint.
-const EFFORT_COST: f32 = 0.01;
+const EFFORT_COST: f32 = 0.03;
 
 const fn seconds(time: f32) -> usize {
     (time / DT) as usize
