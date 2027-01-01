@@ -1,3 +1,4 @@
+pub mod attempt;
 pub mod brain;
 pub mod creature;
 pub mod physics;
