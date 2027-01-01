@@ -180,6 +180,18 @@ impl Simulation {
         [pose.translation.into(), (*pose * part.end).into()]
     }
 
+    /// Where points given relative to the joint of a bone, as drawn, are now.
+    pub fn place<'a>(
+        &'a self,
+        bone: usize,
+        points: &'a [[f32; 2]],
+    ) -> impl Iterator<Item = [f32; 2]> + 'a {
+        let pose = self.world.bodies[self.parts[bone].body].position();
+        points
+            .iter()
+            .map(move |&point| (*pose * Vector::from(point)).into())
+    }
+
     pub fn head_touches_ground(&self) -> bool {
         self.touches(self.head().into(), HEAD_RADIUS)
     }

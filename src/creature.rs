@@ -16,9 +16,31 @@ pub struct Bone {
 }
 
 /// A head at the origin and the bones hanging from it, drawn facing right.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Skeleton {
     pub bones: Vec<Bone>,
+}
+
+/// A skeleton and how each of its bones was drawn.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Creature {
+    pub skeleton: Skeleton,
+    /// One line per bone, from its joint to its far end, relative to the joint.
+    pub strokes: Vec<Vec<[f32; 2]>>,
+}
+
+impl Creature {
+    /// A creature whose bones are drawn as the straight segments they are.
+    pub fn straight(skeleton: Skeleton) -> Self {
+        let strokes = (0..skeleton.bones.len())
+            .map(|bone| {
+                let [x, y] = skeleton.start(bone);
+                let [end_x, end_y] = skeleton.bones[bone].end;
+                vec![[0.0, 0.0], [end_x - x, end_y - y]]
+            })
+            .collect();
+        Self { skeleton, strokes }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
