@@ -10,6 +10,11 @@ const ZOOM: std::ops::RangeInclusive<f32> = 40.0..=400.0;
 /// How near the pointer must be to a joint or a bone, in pixels.
 const REACH: f32 = 14.0;
 
+pub enum Leave {
+    Back,
+    Train(Creature),
+}
+
 /// A bone being drawn.
 struct Draft {
     parent: Option<usize>,
@@ -43,8 +48,8 @@ impl Default for Drawing {
 }
 
 impl Drawing {
-    /// Returns the creature when the user sends it to training.
-    pub fn ui(&mut self, ui: &mut Ui) -> Option<Creature> {
+    /// Returns how the user left the screen, if they did.
+    pub fn ui(&mut self, ui: &mut Ui) -> Option<Leave> {
         if self.draft.is_none() {
             let (delete, undo) = ui.input_mut(|i| {
                 (
@@ -59,18 +64,25 @@ impl Drawing {
                 self.undo();
             }
         }
-        let send = egui::Panel::right("drawing")
-            .exact_size(320.0)
+        let leave = egui::Panel::right("drawing")
+            .exact_size(360.0)
             .resizable(false)
-            .show(ui, |ui| self.controls(ui))
+            .frame(theme::panel())
+            .show(ui, |ui| {
+                egui::ScrollArea::vertical()
+                    .auto_shrink(false)
+                    .show(ui, |ui| self.controls(ui))
+                    .inner
+            })
             .inner;
         egui::CentralPanel::default()
             .frame(egui::Frame::new())
             .show(ui, |ui| self.canvas(ui));
-        send.then(|| self.editor.creature().clone())
+        leave
     }
 
-    fn controls(&mut self, ui: &mut Ui) -> bool {
+    fn controls(&mut self, ui: &mut Ui) -> Option<Leave> {
+        let back = ui.button("Back to creatures").clicked();
         ui.heading("Draw a creature");
         ui.label("Drag from the head or a joint to add a bone. Click a bone to select it.");
         ui.label("Draw it facing right: that is the way it will walk.");
@@ -116,12 +128,15 @@ impl Drawing {
         ui.separator();
         let creature = self.editor.creature();
         let valid = creature.skeleton.validate();
-        let button = egui::Button::new("Train this creature");
-        let send = ui.add_enabled(valid.is_ok(), button).clicked();
+        let send = theme::primary(ui, valid.is_ok(), "Train this creature").clicked();
         if let Err(reason) = valid {
             ui.colored_label(theme::REFUSED, reason.to_string());
         }
-        send
+        if send {
+            Some(Leave::Train(self.editor.creature().clone()))
+        } else {
+            back.then_some(Leave::Back)
+        }
     }
 
     fn canvas(&mut self, ui: &mut Ui) {

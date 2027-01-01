@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod creatures;
 mod drawing;
 mod racing;
 mod theme;
@@ -7,7 +8,7 @@ mod tracks;
 mod training;
 mod view;
 
-use drawing::Drawing;
+use creatures::Creatures;
 use eframe::egui;
 use racing::Racing;
 use tracks::Tracks;
@@ -15,8 +16,8 @@ use training::Training;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Screen {
+    Creatures,
     Training,
-    Build,
     Tracks,
     Race,
 }
@@ -24,37 +25,53 @@ enum Screen {
 struct App {
     screen: Screen,
     training: Training,
-    drawing: Drawing,
+    creatures: Creatures,
     tracks: Tracks,
     racing: Racing,
 }
 
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        egui::Panel::top("tabs").show(ui, |ui| {
+        let bar = theme::panel().inner_margin(egui::Margin::symmetric(24, 12));
+        egui::Panel::top("tabs").frame(bar).show(ui, |ui| {
             ui.horizontal(|ui| {
+                ui.label(theme::title("Titubo"));
+                ui.add_space(28.0);
                 for (screen, name) in [
+                    (Screen::Creatures, "Creatures"),
                     (Screen::Training, "Training"),
-                    (Screen::Build, "Build"),
                     (Screen::Tracks, "Tracks"),
                     (Screen::Race, "Race"),
                 ] {
-                    let tab = ui.selectable_value(&mut self.screen, screen, name);
-                    // Training and the other screens change the files it lists.
-                    if tab.changed() && screen == Screen::Race {
-                        self.racing.refresh();
+                    let (fill, color) = if self.screen == screen {
+                        (theme::ACCENT_SOFT, theme::ACCENT)
+                    } else {
+                        (egui::Color32::TRANSPARENT, theme::MUTED)
+                    };
+                    let text = egui::RichText::new(name).color(color);
+                    let tab = egui::Button::new(text)
+                        .fill(fill)
+                        .stroke(egui::Stroke::NONE)
+                        .min_size(egui::vec2(130.0, 46.0));
+                    if ui.add(tab).clicked() && self.screen != screen {
+                        self.screen = screen;
+                        // Training and the other screens change the files these list.
+                        match screen {
+                            Screen::Creatures => self.creatures.refresh(),
+                            Screen::Race => self.racing.refresh(),
+                            Screen::Training | Screen::Tracks => {}
+                        }
                     }
                 }
             });
         });
         match self.screen {
-            Screen::Training => self.training.ui(ui),
-            Screen::Build => {
-                if let Some(creature) = self.drawing.ui(ui) {
-                    self.training.train(creature);
+            Screen::Creatures => {
+                if self.creatures.ui(ui, &mut self.training) {
                     self.screen = Screen::Training;
                 }
             }
+            Screen::Training => self.training.ui(ui),
             Screen::Tracks => {
                 if let Some(track) = self.tracks.ui(ui, self.training.track()) {
                     self.training.set_track(&track);
@@ -84,10 +101,10 @@ fn main() -> eframe::Result {
             theme::apply(&context.egui_ctx);
             let training = Training::new();
             Ok(Box::new(App {
-                screen: Screen::Training,
+                screen: Screen::Creatures,
                 tracks: Tracks::new(training.track()),
                 training,
-                drawing: Drawing::default(),
+                creatures: Creatures::new(),
                 racing: Racing::new(),
             }))
         }),

@@ -26,8 +26,6 @@ pub struct Training {
     name: String,
     /// The id and name of every saved creature.
     saved: Vec<(u32, String)>,
-    /// The saved creature being renamed, and its new name so far.
-    renaming: Option<(u32, String)>,
     /// What went wrong with the files.
     problems: Vec<String>,
 }
@@ -47,7 +45,6 @@ impl Training {
             id: None,
             name: "Biped".to_owned(),
             saved: Vec::new(),
-            renaming: None,
             problems: Vec::new(),
         };
         match training.store.current() {
@@ -68,6 +65,30 @@ impl Training {
             self.begin(creature, "Creature");
         }
         self.save();
+    }
+
+    /// A preset starts over, unless it is already training and not yet saved.
+    pub fn train_preset(&mut self, creature: Creature, name: &str) {
+        if self.id.is_some() || self.creature.skeleton != creature.skeleton {
+            self.begin(creature, name);
+        }
+    }
+
+    /// Switches to a saved creature. Returns false when its file cannot be read.
+    pub fn open(&mut self, id: u32) -> bool {
+        if self.id != Some(id) {
+            self.load(id);
+        }
+        self.id == Some(id)
+    }
+
+    /// The file of the creature in training, once it has one.
+    pub fn current(&self) -> Option<u32> {
+        self.id
+    }
+
+    pub fn problems(&self) -> &[String] {
+        &self.problems
     }
 
     pub fn track(&self) -> &Track {
@@ -99,8 +120,9 @@ impl Training {
             ui.ctx().request_repaint();
         }
         egui::Panel::right("training")
-            .exact_size(320.0)
+            .exact_size(360.0)
             .resizable(false)
+            .frame(theme::panel())
             .show(ui, |ui| {
                 egui::ScrollArea::vertical()
                     .auto_shrink(false)
@@ -131,43 +153,52 @@ impl Training {
     }
 
     fn controls(&mut self, ui: &mut Ui) {
-        ui.heading("Creature");
-        ui.horizontal_wrapped(|ui| {
-            for (name, skeleton) in Skeleton::presets() {
-                // Picking the current one again must not erase its training.
-                let current = self.creature.skeleton == skeleton;
-                if ui.selectable_label(current, name).clicked() && !current {
-                    self.begin(Creature::straight(skeleton), name);
-                }
-            }
-        });
-        ui.label(format!("Training: {}", self.name));
+        ui.add(egui::Label::new(theme::title(&self.name)).truncate());
+        let track = self.trainer.track();
+        let track = if *track == Track::mixed() {
+            "the Mixed track"
+        } else if *track == Track::flat() {
+            "the Flat track"
+        } else {
+            "a custom track"
+        };
+        ui.label(theme::muted(format!("Learning on {track}")));
         for problem in &self.problems {
             ui.colored_label(theme::REFUSED, problem);
         }
 
-        ui.separator();
+        let attempts = self.trainer.attempts();
+        let walking = attempts.iter().filter(|a| !a.is_over()).count();
+        let leader = attempts[self.trainer.leader()].distance();
+        ui.add_space(8.0);
+        ui.columns(2, |columns| {
+            let generation = self.trainer.generations() + 1;
+            number(&mut columns[0], "Generation", generation.to_string());
+            number(&mut columns[1], "Leader", format!("{leader:.1} m"));
+        });
+        ui.label(theme::muted(format!(
+            "{walking} of {POPULATION} still going"
+        )));
+        ui.add_space(8.0);
+
         ui.horizontal(|ui| {
             let pause = if self.paused { "Resume" } else { "Pause" };
-            if ui.button(pause).on_hover_text("Space").clicked() {
+            if theme::primary(ui, true, pause)
+                .on_hover_text("Space")
+                .clicked()
+            {
                 self.paused = !self.paused;
             }
+            ui.checkbox(&mut self.camera.follow, "Follow the leader")
+                .on_hover_text("Scroll to zoom, drag to pan");
+        });
+        ui.horizontal(|ui| {
             let label = ui.label("Speed");
             let slider = egui::Slider::new(&mut self.speed, 1..=100)
                 .logarithmic(true)
                 .suffix("×");
             ui.add(slider).labelled_by(label.id);
         });
-        ui.toggle_value(&mut self.camera.follow, "Follow the leader")
-            .on_hover_text("Scroll to zoom, drag to pan");
-
-        ui.separator();
-        let attempts = self.trainer.attempts();
-        let walking = attempts.iter().filter(|a| !a.is_over()).count();
-        let leader = attempts[self.trainer.leader()].distance();
-        ui.heading(format!("Generation {}", self.trainer.generations() + 1));
-        ui.label(format!("{walking} of {POPULATION} still going"));
-        ui.label(format!("Leader: {leader:.1} m"));
 
         ui.separator();
         self.chart(ui);
@@ -182,72 +213,10 @@ impl Training {
                 }
             }
         });
-
-        ui.separator();
-        self.saved_list(ui);
-    }
-
-    fn saved_list(&mut self, ui: &mut Ui) {
-        ui.heading("Saved creatures");
-        if self.saved.is_empty() {
-            ui.weak("A creature is saved here after its first generation.");
-        }
-        let (mut load, mut delete, mut rename) = (None, None, false);
-        for (id, name) in &self.saved {
-            let id = *id;
-            ui.push_id(id, |ui| {
-                if let Some((_, new_name)) = self.renaming.as_mut().filter(|r| r.0 == id) {
-                    let mut cancel = false;
-                    ui.horizontal(|ui| {
-                        let field = egui::TextEdit::singleline(new_name).desired_width(160.0);
-                        let entered = ui.add(field).lost_focus()
-                            && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                        let named = !new_name.trim().is_empty();
-                        let ok = ui.add_enabled(named, egui::Button::new("OK")).clicked();
-                        rename = named && (ok || entered);
-                        cancel = ui.button("Cancel").clicked();
-                    });
-                    if cancel {
-                        self.renaming = None;
-                    }
-                    return;
-                }
-                let current = self.id == Some(id);
-                ui.horizontal_wrapped(|ui| {
-                    if current {
-                        ui.strong(name);
-                    } else {
-                        ui.label(name);
-                    }
-                    let button = egui::Button::new("Load");
-                    if ui.add_enabled(!current, button).clicked() {
-                        load = Some(id);
-                    }
-                    if ui.button("Rename").clicked() {
-                        self.renaming = Some((id, name.clone()));
-                    }
-                    ui.menu_button("Delete", |ui| {
-                        ui.label(format!("{name} and what it learned will be gone."));
-                        if ui.button("Yes, delete").clicked() {
-                            delete = Some(id);
-                        }
-                    });
-                });
-            });
-        }
-        if rename {
-            self.rename();
-        }
-        if let Some(id) = load {
-            self.load(id);
-        }
-        if let Some(id) = delete {
-            self.delete(id);
-        }
     }
 
     fn chart(&self, ui: &mut Ui) {
-        ui.label("Best distance per generation");
+        ui.heading("Best distance");
         let history = self.trainer.history();
         let Some(latest) = history.last() else {
             ui.weak("The chart appears after the first generation.");
@@ -260,7 +229,7 @@ impl Training {
             .map(|(index, &meters)| [(index + 1) as f64, f64::from(meters)])
             .collect();
         egui_plot::Plot::new("history")
-            .height(200.0)
+            .height(220.0)
             .include_x(1.0)
             .include_x(10.0)
             .include_y(0.0)
@@ -277,7 +246,7 @@ impl Training {
             .allow_scroll(false)
             .show(ui, |plot| {
                 let line = egui_plot::Line::new("meters", points);
-                plot.line(line.color(theme::LEADER).width(2.0));
+                plot.line(line.color(theme::LEADER).width(3.0));
             });
     }
 
@@ -328,10 +297,7 @@ impl Training {
         }
     }
 
-    fn rename(&mut self) {
-        let Some((id, name)) = self.renaming.take() else {
-            return;
-        };
+    pub fn rename(&mut self, id: u32, name: &str) {
         let name = name.trim().to_owned();
         if self.id == Some(id) {
             self.name = name;
@@ -350,7 +316,7 @@ impl Training {
         self.refresh();
     }
 
-    fn delete(&mut self, id: u32) {
+    pub fn delete(&mut self, id: u32) {
         if let Err(error) = self.store.delete(id) {
             self.report(format!("Could not delete: {error}"));
         } else if self.id == Some(id) {
@@ -387,6 +353,11 @@ impl Training {
         self.camera = view::Camera::default();
         self.pending = 0.0;
     }
+}
+
+fn number(ui: &mut Ui, label: &str, value: String) {
+    ui.label(theme::muted(label));
+    ui.label(egui::RichText::new(value).font(theme::bold(40.0)));
 }
 
 /// The name, numbered if a saved creature already has it.
