@@ -12,7 +12,7 @@
   - Do: pieces, their limits, the Flat and Mixed presets, ground geometry and height at any distance. Tests in `tests/track.rs`.
   - Done when: both presets build and the ground is continuous with no gaps between pieces.
   - Check: `cargo test --test track`
-- [ ] feat: add creatures and their physics
+- [x] feat: add creatures and their physics
   - Do: skeleton type with validation, the four presets, a rapier2d world per creature with limited, strength-capped joint motors, ground from a track, ground contact and head contact. Tests in `tests/simulation.rs`.
   - Done when: every preset placed on a track settles without exploding, and driving its muscles moves it.
   - Check: `cargo test --test simulation`
