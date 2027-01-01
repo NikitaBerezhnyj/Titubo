@@ -61,6 +61,12 @@ impl Skeleton {
             .map_or([0.0, 0.0], |parent| self.bones[parent].end)
     }
 
+    /// The bones nothing hangs from.
+    pub fn limb_ends(&self) -> impl Iterator<Item = usize> + '_ {
+        (0..self.bones.len())
+            .filter(|&bone| self.bones.iter().all(|other| other.parent != Some(bone)))
+    }
+
     pub fn validate(&self) -> Result<(), Invalid> {
         if self.bones.is_empty() {
             return Err(Invalid::NoBones);
