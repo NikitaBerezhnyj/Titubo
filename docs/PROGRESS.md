@@ -16,3 +16,4 @@ Facts for later sessions that the code does not show.
 - For that check, run the exe from an empty directory (`save/` follows the working directory). `request_repaint()` in the hook drains a queue, but `request_repaint_after` there did not wake an idle window to look for a new events file: poll for the file from a thread that calls `request_repaint()`.
 - The training track has no setting of its own: it is the track stored in the creature being trained.
 - Race time limit (20 s plus 1 s per meter): a tripod trained 40 generations on Mixed finished it at 103 s of 111, so much lower limits would leave slow walkers unfinished.
+- Release: deb and rpm were built locally with nfpm 2.49.2 from a stand-in binary; the Windows installer, the AppImage and the workflow itself have never been run.

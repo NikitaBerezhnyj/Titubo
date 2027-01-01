@@ -1,0 +1,18 @@
+name: titubo
+arch: amd64
+version: ${VERSION}
+maintainer: NikitaBerezhnyj
+description: Draw a creature and watch it learn to walk
+license: MIT
+contents:
+  - src: target/release/titubo
+    dst: /usr/bin/titubo
+  - src: packaging/titubo.desktop
+    dst: /usr/share/applications/titubo.desktop
+  - src: assets/icon/icon.png
+    dst: /usr/share/pixmaps/titubo.png
+overrides:
+  deb:
+    depends: [libgl1, libxkbcommon0, libxkbcommon-x11-0]
+  rpm:
+    depends: [mesa-libGL, libxkbcommon, libxkbcommon-x11]

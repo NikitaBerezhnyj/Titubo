@@ -1,0 +1,132 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  NAME: titubo
+  VERSION_COMMAND: cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version'
+  CHECK_COMMAND: cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked
+  BUILD_COMMAND: |
+    if [[ $RUNNER_OS == Windows ]]; then export RUSTFLAGS="-C target-feature=+crt-static"; fi
+    cargo build --release --locked
+    export VERSION="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')"
+    case "$ARGS" in
+      setup)
+        MSYS2_ARG_CONV_EXCL='*' "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" "/DVersion=$VERSION" packaging/windows.iss ;;
+      deb | rpm)
+        nfpm package -p "$ARGS" -t "titubo.$ARGS" ;;
+      appimage)
+        mkdir -p AppDir/usr/bin
+        cp target/release/titubo AppDir/usr/bin/
+        ln -s usr/bin/titubo AppDir/AppRun
+        cp packaging/titubo.desktop AppDir/
+        cp assets/icon/icon.png AppDir/titubo.png
+        curl -fsSLo appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+        chmod +x appimagetool
+        ARCH=x86_64 ./appimagetool --appimage-extract-and-run AppDir titubo.AppImage ;;
+    esac
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+      release: ${{ steps.read.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: read
+        run: |
+          version=$(${{ env.VERSION_COMMAND }})
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then
+            echo "Tag v$version already exists, nothing to release"
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  check:
+    needs: version
+    if: needs.version.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - run: ${{ env.CHECK_COMMAND }}
+
+  build:
+    needs: [version, check]
+    if: needs.version.outputs.release == 'true'
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { target: windows-x64-setup, args: setup, os: windows-latest, file: titubo-setup.exe, archive: none }
+          - { target: windows-x64, os: windows-latest, file: target/release/titubo.exe, archive: zip }
+          - { target: linux-x64, args: appimage, os: ubuntu-22.04, file: titubo.AppImage, archive: none }
+          - { target: linux-x64, args: deb, os: ubuntu-22.04, file: titubo.deb, archive: none }
+          - { target: linux-x64, args: rpm, os: ubuntu-22.04, file: titubo.rpm, archive: none }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - if: matrix.args == 'setup'
+        run: '[ -d "/c/Program Files (x86)/Inno Setup 6" ] || choco install innosetup -y --no-progress'
+      - if: matrix.args == 'deb' || matrix.args == 'rpm'
+        run: |
+          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - run: ${{ env.BUILD_COMMAND }}
+        env:
+          TARGET: ${{ matrix.target }}
+          ARGS: ${{ matrix.args }}
+      - name: Package
+        run: |
+          name="${{ matrix.name || env.NAME }}-v${{ needs.version.outputs.version }}-${{ matrix.target }}"
+          file="${{ matrix.file }}"
+          mkdir -p release-assets "$name"
+          if [ "${{ matrix.archive }}" = none ]; then
+            cp "$file" "release-assets/$name.${file##*.}"
+          else
+            cp -R "$file" README.md LICENSE "$name/"
+            if [ "${{ matrix.archive }}" = zip ]; then
+              if command -v zip > /dev/null; then zip -qr "release-assets/$name.zip" "$name"; else 7z a -tzip "release-assets/$name.zip" "$name" > /dev/null; fi
+            else
+              tar czf "release-assets/$name.tar.gz" "$name"
+            fi
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-${{ strategy.job-index }}
+          path: release-assets/*
+          if-no-files-found: error
+
+  release:
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ needs.version.outputs.version }}" dist/* \
+            --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" \
+            --title "v${{ needs.version.outputs.version }}" \
+            --generate-notes

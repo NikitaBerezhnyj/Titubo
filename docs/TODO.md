@@ -60,9 +60,9 @@
 
 ## chore: release
 
-- [ ] chore: add the release workflow and packaging
+- [x] chore: add the release workflow and packaging
   - Do: adapt `.github/workflows/release.yml`, `nfpm.yaml` and `packaging/` from Motio, version 1.0.0. If `assets/icon/` does not exist, generate a plain placeholder icon (svg, png, ico). Do not push.
   - Done when: `cargo build --release` works and the workflow, `nfpm.yaml`, `packaging/` and `build.rs` do not mention Motio.
-- [ ] docs: write the README
+- [x] docs: write the README
   - Do: what it is, features, getting started, source layout, usage, license, following Motio's README. Do not invent screenshots.
   - Done when: a newcomer can run the app and train a creature by following it.
