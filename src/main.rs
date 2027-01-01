@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod drawing;
+mod racing;
 mod theme;
 mod tracks;
 mod training;
@@ -8,6 +9,7 @@ mod view;
 
 use drawing::Drawing;
 use eframe::egui;
+use racing::Racing;
 use tracks::Tracks;
 use training::Training;
 
@@ -24,6 +26,7 @@ struct App {
     training: Training,
     drawing: Drawing,
     tracks: Tracks,
+    racing: Racing,
 }
 
 impl eframe::App for App {
@@ -36,7 +39,11 @@ impl eframe::App for App {
                     (Screen::Tracks, "Tracks"),
                     (Screen::Race, "Race"),
                 ] {
-                    ui.selectable_value(&mut self.screen, screen, name);
+                    let tab = ui.selectable_value(&mut self.screen, screen, name);
+                    // Training and the other screens change the files it lists.
+                    if tab.changed() && screen == Screen::Race {
+                        self.racing.refresh();
+                    }
                 }
             });
         });
@@ -54,9 +61,7 @@ impl eframe::App for App {
                     self.screen = Screen::Training;
                 }
             }
-            Screen::Race => {
-                egui::CentralPanel::default().show(ui, |_| {});
-            }
+            Screen::Race => self.racing.ui(ui),
         }
     }
 }
@@ -79,6 +84,7 @@ fn main() -> eframe::Result {
                 tracks: Tracks::new(training.track()),
                 training,
                 drawing: Drawing::default(),
+                racing: Racing::new(),
             }))
         }),
     )

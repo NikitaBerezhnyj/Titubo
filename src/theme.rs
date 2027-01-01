@@ -11,6 +11,16 @@ pub const LEADER: Color32 = Color32::from_rgb(34, 92, 196);
 pub const GHOST: Color32 = Color32::from_black_alpha(22);
 pub const FALLEN: Color32 = Color32::from_black_alpha(8);
 
+/// One color per place at the start of a race.
+pub const RACERS: [Color32; 6] = [
+    LEADER,
+    Color32::from_rgb(200, 60, 50),
+    Color32::from_rgb(40, 140, 80),
+    Color32::from_rgb(214, 120, 20),
+    Color32::from_rgb(130, 70, 170),
+    Color32::from_rgb(20, 130, 140),
+];
+
 pub const GRID: Color32 = Color32::from_black_alpha(14);
 pub const JOINT: Color32 = Color32::WHITE;
 pub const SELECTED: Color32 = Color32::from_rgb(214, 120, 20);

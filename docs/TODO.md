@@ -53,7 +53,7 @@
 
 ## feat: races
 
-- [ ] feat: race saved creatures
+- [x] feat: race saved creatures
   - Do: the Race screen as in docs/SPEC.md, with a camera on the leader and a results list. Race rules live in the library, tested in `tests/race.rs`.
   - Done when: two saved creatures finish a race and the ranking matches the rules.
   - Check: `cargo test --test race`
