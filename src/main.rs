@@ -40,7 +40,7 @@ impl eframe::App for App {
         match self.screen {
             Screen::Training => self.training.ui(ui),
             Screen::Build => {
-                if let Some(creature) = self.drawing.ui(ui, &self.training) {
+                if let Some(creature) = self.drawing.ui(ui) {
                     self.training.train(creature);
                     self.screen = Screen::Training;
                 }

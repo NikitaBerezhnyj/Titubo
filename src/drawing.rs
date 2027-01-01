@@ -1,6 +1,5 @@
 //! The Build screen.
 
-use crate::training::Training;
 use crate::{theme, view};
 use eframe::egui::{self, Key, PointerButton, Pos2, Rect, Stroke, Ui, vec2};
 use titubo::creature::{BONE_LENGTH, BONE_RADIUS, Creature, Invalid, MAX_BONES};
@@ -45,7 +44,7 @@ impl Default for Drawing {
 
 impl Drawing {
     /// Returns the creature when the user sends it to training.
-    pub fn ui(&mut self, ui: &mut Ui, training: &Training) -> Option<Creature> {
+    pub fn ui(&mut self, ui: &mut Ui) -> Option<Creature> {
         if self.draft.is_none() {
             let (delete, undo) = ui.input_mut(|i| {
                 (
@@ -63,7 +62,7 @@ impl Drawing {
         let send = egui::Panel::right("drawing")
             .exact_size(320.0)
             .resizable(false)
-            .show(ui, |ui| self.controls(ui, training))
+            .show(ui, |ui| self.controls(ui))
             .inner;
         egui::CentralPanel::default()
             .frame(egui::Frame::new())
@@ -71,7 +70,7 @@ impl Drawing {
         send.then(|| self.editor.creature().clone())
     }
 
-    fn controls(&mut self, ui: &mut Ui, training: &Training) -> bool {
+    fn controls(&mut self, ui: &mut Ui) -> bool {
         ui.heading("Draw a creature");
         ui.label("Drag from the head or a joint to add a bone. Click a bone to select it.");
         ui.label("Draw it facing right: that is the way it will walk.");
@@ -121,8 +120,6 @@ impl Drawing {
         let send = ui.add_enabled(valid.is_ok(), button).clicked();
         if let Err(reason) = valid {
             ui.colored_label(theme::REFUSED, reason.to_string());
-        } else if training.would_forget(creature) {
-            ui.label("Training starts over: what the current creature learned will be lost.");
         }
         send
     }
