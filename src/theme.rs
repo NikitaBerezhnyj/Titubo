@@ -1,7 +1,15 @@
 use eframe::egui::{
-    self, FontData, FontDefinitions, FontFamily, Theme, epaint::text::VariationCoords,
+    self, Color32, FontData, FontDefinitions, FontFamily, Theme, epaint::text::VariationCoords,
 };
 use std::sync::Arc;
+
+pub const SKY: Color32 = Color32::from_rgb(238, 244, 250);
+pub const GROUND: Color32 = Color32::from_rgb(214, 206, 190);
+pub const GROUND_EDGE: Color32 = Color32::from_rgb(122, 110, 90);
+pub const INK: Color32 = Color32::from_rgb(45, 45, 50);
+pub const LEADER: Color32 = Color32::from_rgb(34, 92, 196);
+pub const GHOST: Color32 = Color32::from_black_alpha(22);
+pub const FALLEN: Color32 = Color32::from_black_alpha(8);
 
 pub fn apply(ctx: &egui::Context) {
     let mut fonts = FontDefinitions::default();

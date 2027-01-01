@@ -30,7 +30,7 @@
 
 ## feat: training screen
 
-- [ ] feat: show the population learning live
+- [x] feat: show the population learning live
   - Do: draw the track, ghosts and leader, following camera with pan and zoom, speed, pause, restart with confirmation, distance chart, preset picker. Simulation must not freeze the interface at high speed.
   - Done when: picking a preset and waiting shows it go from falling to walking.
 

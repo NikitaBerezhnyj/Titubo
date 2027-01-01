@@ -1,8 +1,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod theme;
+mod training;
+mod view;
 
 use eframe::egui;
+use training::Training;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Screen {
@@ -14,6 +17,7 @@ enum Screen {
 
 struct App {
     screen: Screen,
+    training: Training,
 }
 
 impl eframe::App for App {
@@ -30,7 +34,12 @@ impl eframe::App for App {
                 }
             });
         });
-        egui::CentralPanel::default().show(ui, |_| {});
+        match self.screen {
+            Screen::Training => self.training.ui(ui),
+            _ => {
+                egui::CentralPanel::default().show(ui, |_| {});
+            }
+        }
     }
 }
 
@@ -48,6 +57,7 @@ fn main() -> eframe::Result {
             theme::apply(&context.egui_ctx);
             Ok(Box::new(App {
                 screen: Screen::Training,
+                training: Training::new(),
             }))
         }),
     )

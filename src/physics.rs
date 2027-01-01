@@ -169,6 +169,10 @@ impl Simulation {
         turn.sin().atan2(turn.cos())
     }
 
+    pub fn bones(&self) -> usize {
+        self.parts.len()
+    }
+
     /// Where a bone is now: its joint and its far end.
     pub fn bone(&self, bone: usize) -> [[f32; 2]; 2] {
         let part = &self.parts[bone];
