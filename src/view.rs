@@ -60,6 +60,10 @@ pub fn training(ui: &mut egui::Ui, trainer: &Trainer, camera: &mut Camera, hurry
         let seconds = ui.input(|i| i.stable_dt);
         let closed = 1.0 - (-6.0 * hurry * seconds).exp();
         camera.center += (target - camera.center) * closed;
+        // While paused nothing else asks for the frames the camera needs to arrive.
+        if (target - camera.center).length() * camera.zoom > 0.5 {
+            ui.ctx().request_repaint();
+        }
     }
 
     let Camera { zoom, center, .. } = *camera;
