@@ -63,13 +63,13 @@ fn presets_are_valid_and_start_clear_of_the_ground() {
 }
 
 #[test]
-fn presets_settle_without_exploding() {
+fn presets_settle_standing_without_exploding() {
     for track in [Track::flat(), Track::mixed()] {
         let ground = track.ground();
         for (name, skeleton) in Skeleton::presets() {
             let mut simulation = Simulation::new(&skeleton, &ground).unwrap();
             let mut last = pose(&simulation, &skeleton);
-            for step in 0..8 * SECOND {
+            for step in 0..30 * SECOND {
                 simulation.step(&rest(&skeleton));
                 let now = pose(&simulation, &skeleton);
                 let limit = if step < 7 * SECOND { 10.0 } else { 0.2 };
@@ -78,6 +78,7 @@ fn presets_settle_without_exploding() {
                     assert!(speed < limit, "{name} moves at {speed} at step {step}");
                 }
                 assert_intact(&simulation, &skeleton, &ground, name);
+                assert!(!simulation.head_touches_ground(), "{name} fell");
                 last = now;
             }
             let on_ground = (0..skeleton.bones.len()).any(|bone| simulation.touches_ground(bone));
@@ -135,16 +136,15 @@ fn muscles_respect_joint_limits_and_speed() {
 
 #[test]
 fn a_muscle_reaches_its_target() {
-    let skeleton = Skeleton::caterpillar();
+    let skeleton = Skeleton::dog();
     let mut simulation = Simulation::new(&skeleton, &Track::flat().ground()).unwrap();
-    // Lifting the tail needs nothing to give way.
     let mut targets = rest(&skeleton);
-    targets[4] = -0.5;
+    targets[3] = 0.5;
     for _ in 0..2 * SECOND {
         simulation.step(&targets);
     }
-    let angle = simulation.angle(4);
-    assert!((angle + 0.5).abs() < 0.15, "{angle}");
+    let angle = simulation.angle(3);
+    assert!((angle - 0.5).abs() < 0.15, "{angle}");
 }
 
 #[test]
