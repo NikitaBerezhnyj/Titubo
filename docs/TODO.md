@@ -23,7 +23,7 @@
   - Do: the network sized by the body, the inputs and outputs in docs/SPEC.md, attempts, scoring, selection and mutation, parallel evaluation, seeded randomness. Motio's `brain.rs` and `trainer.rs` are a starting point; choose another evolution strategy if it learns better. Tests in `tests/evolution.rs`.
   - Done when: the same brain replays to the same distance, and the best distance clearly grows over training.
   - Check: `cargo test --test evolution`
-- [ ] feat: tune learning until creatures walk
+- [x] feat: tune learning until creatures walk
   - Do: tune physics, scoring and evolution until creatures really walk instead of exploiting physics. Every preset must start with its head clear of the ground, the caterpillar included. Tests in `tests/walking.rs`: try several seeds as Motio's `learn_a_lap` does (results differ between Windows and Linux), stop as soon as the target is reached, and finish within 2 minutes.
   - Done when: the dog covers 10 m on Flat and every other preset clearly beats its first generation. Getting past the first hill of Mixed is a goal: record in docs/PROGRESS.md how far each preset gets.
   - Check: `cargo test --test walking`
