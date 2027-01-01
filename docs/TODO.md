@@ -19,7 +19,7 @@
 
 ## feat: learning
 
-- [ ] feat: evolve a neural network for a creature
+- [x] feat: evolve a neural network for a creature
   - Do: the network sized by the body, the inputs and outputs in docs/SPEC.md, attempts, scoring, selection and mutation, parallel evaluation, seeded randomness. Motio's `brain.rs` and `trainer.rs` are a starting point; choose another evolution strategy if it learns better. Tests in `tests/evolution.rs`.
   - Done when: the same brain replays to the same distance, and the best distance clearly grows over training.
   - Check: `cargo test --test evolution`

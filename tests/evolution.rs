@@ -30,7 +30,7 @@ fn replay(skeleton: &Skeleton, track: &Track, brain: &Brain) -> f32 {
 
 #[test]
 fn the_brain_is_sized_by_the_body() {
-    // Two feet; a tail and four paws; a tail; three feet.
+    // Two feet; four paws; a tail; three feet.
     let limb_ends = [2, 4, 1, 3];
     for ((name, skeleton), ends) in Skeleton::presets().into_iter().zip(limb_ends) {
         let brain = Brain::random(&skeleton, &mut Rng::with_seed(1));

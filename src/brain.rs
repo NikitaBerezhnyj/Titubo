@@ -6,7 +6,7 @@ use std::f32::consts::TAU;
 /// How far ahead of the head the ground is felt, in meters.
 pub const LOOKAHEAD: [f32; 4] = [0.5, 1.0, 1.5, 2.0];
 const HIDDEN: usize = 12;
-/// A first brain barely moves, so evolution starts from standing rather than from falling.
+/// Keeps first brains from slamming every muscle to its limit.
 const FIRST_OUTPUT_SCALE: f32 = 0.3;
 const MUTATION_RATE: f32 = 0.1;
 const MUTATION_SIZE: f32 = 0.4;
