@@ -5,7 +5,6 @@
 - [ ] chore: add the dependencies, the library and an empty app window
   - Do: add the crates from docs/SPEC.md; `src/lib.rs` declaring `storage`; an eframe window with four tabs (Training, Build, Tracks, Race) and `src/theme.rs` with a plain light style and the Rubik font from `assets/`; optimized dev profile and `build.rs` only if needed, as in Motio's `Cargo.toml`.
   - Done when: `cargo run` opens the window and fmt, clippy and tests pass.
-  - Check: `cargo clippy --all-targets -- -D warnings`
 
 ## feat: simulation
 
