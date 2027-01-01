@@ -4,3 +4,4 @@ pub mod creature;
 pub mod physics;
 pub mod storage;
 pub mod track;
+pub mod trainer;
