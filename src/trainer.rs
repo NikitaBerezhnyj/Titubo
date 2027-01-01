@@ -44,6 +44,22 @@ impl Trainer {
         &self.attempts
     }
 
+    pub fn ground(&self) -> &Ground {
+        &self.ground
+    }
+
+    /// The furthest attempt still running.
+    pub fn leader(&self) -> usize {
+        let mut leader = 0;
+        let mut furthest = f32::NEG_INFINITY;
+        for (index, attempt) in self.attempts.iter().enumerate() {
+            if !attempt.is_over() && attempt.distance() > furthest {
+                (leader, furthest) = (index, attempt.distance());
+            }
+        }
+        leader
+    }
+
     /// The distance of the best attempt of every finished generation.
     pub fn history(&self) -> &[f32] {
         &self.history

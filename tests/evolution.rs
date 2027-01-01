@@ -96,3 +96,15 @@ fn the_best_distance_clearly_grows() {
         "{first} to {last}"
     );
 }
+
+#[test]
+fn the_leader_is_the_furthest_attempt_still_running() {
+    let mut trainer = Trainer::new(Skeleton::dog(), &Track::flat(), 1).unwrap();
+    for _ in 0..10 {
+        trainer.advance(30);
+        let leader = &trainer.attempts()[trainer.leader()];
+        assert!(!leader.is_over());
+        let mut running = trainer.attempts().iter().filter(|a| !a.is_over());
+        assert!(running.all(|a| a.distance() <= leader.distance()));
+    }
+}
