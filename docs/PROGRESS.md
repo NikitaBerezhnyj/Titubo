@@ -17,3 +17,4 @@ Facts for later sessions that the code does not show.
 - The training track has no setting of its own: it is the track stored in the creature being trained.
 - Race time limit (20 s plus 1 s per meter): a tripod trained 40 generations on Mixed finished it at 103 s of 111, so much lower limits would leave slow walkers unfinished.
 - Release: deb and rpm were built locally with nfpm 2.49.2 from a stand-in binary; the Windows installer, the AppImage and the workflow itself have never been run.
+- In egui 0.38 a screenshot is `ViewportCommand::Screenshot(ScreenshotCallback::new(..))`; `IconData::to_png_bytes` writes the PNG.
