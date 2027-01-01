@@ -37,8 +37,10 @@ fn mixed_gets_harder_with_distance() {
     let pieces = Track::mixed().pieces;
     let first = |kind| pieces.iter().position(|piece| piece.kind == kind).unwrap();
     assert_eq!(first(Kind::Flat), 0);
-    assert!(first(Kind::Hill) < first(Kind::StepsUp));
-    assert!(first(Kind::Hill) < first(Kind::Rubble));
+    let last_hill = pieces.iter().rposition(|piece| piece.kind == Kind::Hill);
+    for kind in [Kind::StepsUp, Kind::StepsDown, Kind::Rubble] {
+        assert!(last_hill.unwrap() < first(kind));
+    }
 }
 
 #[test]

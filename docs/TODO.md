@@ -8,7 +8,7 @@
 
 ## feat: simulation
 
-- [ ] feat: add tracks made of pieces
+- [x] feat: add tracks made of pieces
   - Do: pieces, their limits, the Flat and Mixed presets, ground geometry and height at any distance. Tests in `tests/track.rs`.
   - Done when: both presets build and the ground is continuous with no gaps between pieces.
   - Check: `cargo test --test track`
