@@ -6,6 +6,8 @@ pub const HEAD_RADIUS: f32 = 0.18;
 pub const BONE_RADIUS: f32 = 0.05;
 pub const BONE_LENGTH: RangeInclusive<f32> = 0.2..=2.0;
 pub const MAX_BONES: usize = 16;
+/// How far below the head a bone must reach for the head to start off the ground.
+const HEAD_CLEARANCE: f32 = 0.02;
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Bone {
@@ -51,6 +53,8 @@ pub enum Invalid {
     Detached(usize),
     TooShort(usize),
     TooLong(usize),
+    /// Nothing holds the head up, so every attempt would end as it starts.
+    HeadOnGround,
 }
 
 impl fmt::Display for Invalid {
@@ -71,6 +75,12 @@ impl fmt::Display for Invalid {
                 bone + 1,
                 BONE_LENGTH.end()
             ),
+            Invalid::HeadOnGround => {
+                write!(
+                    f,
+                    "The head is on the ground: add a bone reaching below it."
+                )
+            }
         }
     }
 }
@@ -109,6 +119,10 @@ impl Skeleton {
             if length > BONE_LENGTH.end() + 1e-4 {
                 return Err(Invalid::TooLong(index));
             }
+        }
+        let holds_head = |bone: &Bone| bone.end[1] - BONE_RADIUS < -HEAD_RADIUS - HEAD_CLEARANCE;
+        if !self.bones.iter().any(holds_head) {
+            return Err(Invalid::HeadOnGround);
         }
         Ok(())
     }
