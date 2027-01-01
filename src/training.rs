@@ -70,6 +70,24 @@ impl Training {
         self.save();
     }
 
+    pub fn track(&self) -> &Track {
+        self.trainer.track()
+    }
+
+    /// Keeps the brain; on a different track the chart starts over.
+    pub fn set_track(&mut self, track: &Track) {
+        if track == self.trainer.track() {
+            return;
+        }
+        let saved = Saved::new(self.name.clone(), self.creature.clone(), &self.trainer);
+        self.trainer = saved
+            .trainer(track, fastrand::u64(..))
+            .expect("the creature is valid");
+        self.camera = view::Camera::default();
+        self.pending = 0.0;
+        self.save();
+    }
+
     pub fn ui(&mut self, ui: &mut Ui) {
         let space =
             !ui.ctx().egui_wants_keyboard_input() && ui.input(|i| i.key_pressed(egui::Key::Space));
@@ -372,7 +390,7 @@ impl Training {
 }
 
 /// The name, numbered if a saved creature already has it.
-fn unused_name(name: &str, saved: &[(u32, String)]) -> String {
+pub fn unused_name(name: &str, saved: &[(u32, String)]) -> String {
     let taken = |candidate: &str| saved.iter().any(|(_, other)| other == candidate);
     std::iter::once(name.to_owned())
         .chain((2..).map(|number| format!("{name} {number}")))
