@@ -12,11 +12,13 @@ pub const MUSCLE_SPEED: f32 = 6.0;
 /// Speed asked of a muscle per radian of error, per second.
 const MUSCLE_GAIN: f32 = 12.0;
 /// Every muscle can hold the whole creature at this distance, in meters.
-const MUSCLE_LEVER: f32 = 0.25;
+const MUSCLE_LEVER: f32 = 0.5;
 const HEAD_DENSITY: f32 = 40.0;
 const BONE_DENSITY: f32 = 100.0;
 const FRICTION: f32 = 1.0;
-const SOLVER_ITERATIONS: usize = 12;
+const SOLVER_ITERATIONS: usize = 8;
+/// With fewer, a creature standing still creeps along as one of its feet keeps hopping.
+const PGS_ITERATIONS: usize = 8;
 const TOUCH_MARGIN: f32 = 0.02;
 /// The ground stays flat this far past its ends.
 const BEYOND: f32 = 1000.0;
@@ -49,6 +51,7 @@ impl Simulation {
         let mut world = PhysicsWorld::new();
         world.integration_parameters.dt = DT;
         world.integration_parameters.num_solver_iterations = SOLVER_ITERATIONS;
+        world.integration_parameters.num_internal_pgs_iterations = PGS_ITERATIONS;
 
         let mut points: Vec<Vector> = ground.points().iter().map(|&p| p.into()).collect();
         points[0].x -= BEYOND;
