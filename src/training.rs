@@ -37,7 +37,7 @@ impl Training {
     pub fn new() -> Self {
         let creature = Creature::straight(Skeleton::biped());
         let mut training = Self {
-            trainer: start(&creature),
+            trainer: start(&creature, &Track::mixed()),
             creature,
             camera: view::Camera::default(),
             speed: 1,
@@ -272,7 +272,7 @@ impl Training {
 
     fn resume(&mut self, id: u32, saved: Saved) {
         self.trainer = saved
-            .trainer(&Track::mixed(), fastrand::u64(..))
+            .trainer(&saved.track, fastrand::u64(..))
             .expect("loading checks the creature");
         self.creature = saved.creature;
         self.id = Some(id);
@@ -364,7 +364,7 @@ impl Training {
     }
 
     fn restart(&mut self, creature: Creature) {
-        self.trainer = start(&creature);
+        self.trainer = start(&creature, self.trainer.track());
         self.creature = creature;
         self.camera = view::Camera::default();
         self.pending = 0.0;
@@ -380,7 +380,7 @@ fn unused_name(name: &str, saved: &[(u32, String)]) -> String {
         .expect("the numbers do not run out")
 }
 
-fn start(creature: &Creature) -> Trainer {
+fn start(creature: &Creature, track: &Track) -> Trainer {
     let skeleton = creature.skeleton.clone();
-    Trainer::new(skeleton, &Track::mixed(), fastrand::u64(..)).expect("the creature is valid")
+    Trainer::new(skeleton, track, fastrand::u64(..)).expect("the creature is valid")
 }
