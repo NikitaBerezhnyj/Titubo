@@ -41,10 +41,12 @@ A toy for watching evolution work: draw a creature, watch a hundred copies flail
 - Files live in a `save` folder in the directory the app is started from. An unreadable file is moved aside, not overwritten.
 
 ### Tracks
-- Pieces are picked and reshaped on the track itself, and reordered in a strip under it.
+- The whole track is on screen, with a block under each piece; scroll zooms, dragging the empty stage pans. Heights are drawn taller than they are, and the screen says how much.
+- A block is clicked to pick its piece, dragged to reorder it, and stretched by its right edge. A handle on the ground sets the height. Exact values have sliders.
+- New pieces are clicked in from a palette (after the picked one) or dragged to their place.
 - A track is a sequence of pieces: flat, hill, steps up, steps down, rubble. Each has an adjustable length and height within limits that keep it passable.
 - Two presets: Flat, and Mixed (the default: flat first, then hills, then steps and rubble, so it gets harder with distance).
-- The Tracks screen builds, saves and deletes custom tracks and picks the training track. Changing the track keeps the brain and starts a new chart.
+- The Tracks screen builds and deletes custom tracks and picks the training track. Changes are saved as they are made and can be undone; changing a preset makes a copy. Changing the track keeps the brain and starts a new chart.
 
 ### Races
 - Pick 2 to 6 saved creatures and any track. No training happens and creatures do not collide.
