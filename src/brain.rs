@@ -7,7 +7,7 @@ use std::f32::consts::TAU;
 pub const LOOKAHEAD: [f32; 4] = [0.5, 1.0, 1.5, 2.0];
 const HIDDEN: usize = 12;
 /// Keeps first brains from slamming every muscle to its limit.
-const FIRST_OUTPUT_SCALE: f32 = 0.3;
+const FIRST_OUTPUT_SCALE: f32 = 0.05;
 const MUTATION_RATE: f32 = 0.1;
 const MUTATION_SIZE: f32 = 0.4;
 
