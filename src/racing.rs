@@ -159,10 +159,13 @@ impl Racing {
     fn results(&mut self, ui: &mut Ui) {
         let Some(race) = &self.race else { return };
         let ranking = race.ranking();
-        if race.is_over() {
-            ui.heading(format!("{} wins", race.racers()[ranking[0]].name()));
-        } else {
+        let first = &race.racers()[ranking[0]];
+        if !race.is_over() {
             ui.heading("Racing");
+        } else if matches!(first.outcome(), Outcome::Finished(_)) {
+            ui.heading(format!("{} wins", first.name()));
+        } else {
+            ui.heading("Nobody finished");
         }
         ui.label(format!(
             "{:.1} s of {:.0} s",
