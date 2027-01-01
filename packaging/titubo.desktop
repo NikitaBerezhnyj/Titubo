@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Titubo
+Comment=Draw a creature and watch it learn to walk
+Exec=titubo
+Icon=titubo
+Categories=Game;Simulation;
+StartupWMClass=Titubo
